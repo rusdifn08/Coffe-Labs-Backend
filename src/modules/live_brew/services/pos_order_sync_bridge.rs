@@ -1,4 +1,3 @@
-use sqlx::PgPool;
 use tracing::info;
 use uuid::Uuid;
 
@@ -7,8 +6,8 @@ use crate::{
     modules::live_brew::{
         error::LiveBrewError,
         mirror_dto::{BrandedSeatResolutionDto, LiveSessionMirrorSnapshot, PosOrderBindRequest},
-        repositories::{branding_seat_repo, real_mirror_session_repo},
-        services::seat_resolution_service,
+        repositories::{branding_seat_repo, real_mirror_session_repo, table_order_repo},
+        services::{seat_resolution_service, table_brew_bridge_service},
     },
 };
 
@@ -30,10 +29,7 @@ pub async fn bind_pos_order_to_seat(
 
     let status = req.pos_order_status.as_deref().unwrap_or("QUEUED");
     let customer = req.customer_name.as_deref().unwrap_or("Tamu Coffee Labs");
-    let items = req
-        .items_summary
-        .as_deref()
-        .unwrap_or("Specialty Manual Brew");
+    let items = req.items_summary.as_deref().unwrap_or("Specialty Manual Brew");
 
     real_mirror_session_repo::update_seat_pos_binding(
         &state.pool,
@@ -65,16 +61,25 @@ pub async fn bind_pos_order_to_seat(
 }
 
 /// Dipanggil saat Brewer menyelesaikan seduhan (`CompleteAndServe`):
-/// memperbarui status pesanan POS & memangkas stok biji kopi di Bean Vault toko bila tersedia.
+/// memperbarui status item pesanan meja, status POS & memangkas stok biji kopi toko bila tersedia.
 pub async fn sync_pos_and_inventory_on_complete(
-    pool: &PgPool,
+    state: &AppState,
     snap: &LiveSessionMirrorSnapshot,
 ) {
+    let pool = &state.pool;
+    if let Ok(Some((_, linked_seat_id))) =
+        table_order_repo::mark_linked_items_ready_by_session(pool, snap.session_id).await
+    {
+        if let Some(store_id) = snap.store_id {
+            table_brew_bridge_service::broadcast_seat_aggregate(state, store_id, linked_seat_id)
+                .await;
+        }
+    }
+
     if let Some(seat_id) = snap.seat_id {
         let _ = sqlx::query(
             r#"UPDATE business_cafe_seats
-               SET active_pos_order_status = 'READY_TO_DELIVER',
-                   updated_at = NOW()
+               SET active_pos_order_status = 'READY_TO_DELIVER', updated_at = NOW()
                WHERE id = $1"#,
         )
         .bind(seat_id)
@@ -99,8 +104,7 @@ pub async fn sync_pos_and_inventory_on_complete(
 
         let _ = sqlx::query(
             r#"UPDATE business_inventory_items
-               SET stock_quantity = GREATEST(0.0, stock_quantity - $2),
-                   updated_at = NOW()
+               SET stock_quantity = GREATEST(0.0, stock_quantity - $2), updated_at = NOW()
                WHERE id = (
                    SELECT id FROM business_inventory_items
                    WHERE store_id = $1 AND LOWER(category) LIKE '%bean%'
@@ -117,7 +121,7 @@ pub async fn sync_pos_and_inventory_on_complete(
             store_id = %store_id,
             session_id = %snap.session_id,
             dose_g,
-            "☕ Live Brew selesai — POS status READY_TO_DELIVER & inventori biji disinkronkan."
+            "☕ Live Brew selesai — item meja READY_TO_SERVE & inventori biji disinkronkan."
         );
     }
 }

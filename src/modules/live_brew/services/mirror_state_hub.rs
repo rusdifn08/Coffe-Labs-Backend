@@ -118,9 +118,24 @@ impl MirrorStateHub {
     }
 
     pub fn publish_seat_update(&self, seat_id: Uuid, resolution: BrandedSeatResolutionDto) {
-        let frame = Arc::new(MirrorDownstreamFrame::SeatPosUpdate(resolution));
+        let frame = Arc::new(MirrorDownstreamFrame::SeatPosUpdate(resolution.clone()));
         if let Some(tx) = self.seat_channels.get(&seat_id) {
             let _ = tx.send(frame);
+        }
+        if let Some(pool) = self.redis.clone() {
+            tokio::spawn(async move {
+                if let Ok(json) = serde_json::to_string(&resolution) {
+                    let key = format!("livebrew:table_agg:{seat_id}");
+                    let ch = format!("livebrew:seat:{seat_id}");
+                    let _ = tokio::time::timeout(Duration::from_millis(80), async {
+                        let _: Result<(), _> = pool
+                            .set(&key, json.clone(), Some(Expiration::EX(REDIS_SESSION_TTL_SECS)), None, false)
+                            .await;
+                        let _: Result<i64, _> = pool.next().publish(ch, json).await;
+                    })
+                    .await;
+                }
+            });
         }
     }
 

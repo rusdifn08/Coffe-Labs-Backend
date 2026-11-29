@@ -1,5 +1,10 @@
 pub mod branding_seat_repo;
 pub mod brew_table_repo;
 pub mod live_session_repo;
+pub mod real_mirror_session_queries;
 pub mod real_mirror_session_repo;
 pub mod seat_repo;
+pub mod table_order_mutations_repo;
+pub mod table_order_queries_repo;
+pub mod table_order_repo;
+pub mod table_order_session_link_repo;

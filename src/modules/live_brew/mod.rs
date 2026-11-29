@@ -10,3 +10,7 @@ pub mod protocol;
 pub mod repositories;
 pub mod routes;
 pub mod services;
+pub mod table_order_dto;
+
+#[cfg(test)]
+mod tests;

@@ -12,6 +12,7 @@ pub mod cloud_assets_schema;
 pub mod communities_schema;
 pub mod core_schema;
 pub mod live_brew_schema;
+pub mod live_brew_orders_schema;
 pub mod marketplace_schema;
 pub mod monitoring_schema;
 pub mod notifications_schema;
@@ -48,6 +49,7 @@ pub async fn run_migrations(pool: &PgPool) -> AppResult<()> {
     exec_batch(pool, "monitoring_schema", monitoring_schema::statements()).await;
     exec_batch(pool, "barista_toolkit_schema", barista_toolkit_schema::statements()).await;
     exec_batch(pool, "live_brew_schema", live_brew_schema::statements()).await;
+    exec_batch(pool, "live_brew_orders_schema", live_brew_orders_schema::statements()).await;
     exec_batch(pool, "brew_methods_audit_schema", brew_methods_audit_schema::statements()).await;
     exec_batch(pool, "roasteries_schema", roasteries_schema::statements()).await;
     exec_batch(pool, "marketplace_schema", marketplace_schema::statements()).await;

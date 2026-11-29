@@ -98,18 +98,27 @@ async fn handle_viewer_v2_ws(
         hub.adjust_viewers(sid, 1);
     }
 
-    // Kirim initial state secara instan (< 10ms)
-    let init_frame = if let Some(ref snap) = resolved.active_brew_session {
-        MirrorDownstreamFrame::MirrorSnapshot(snap.clone())
-    } else {
-        MirrorDownstreamFrame::SeatPosUpdate(resolved.clone())
-    };
-    if let Ok(json) = serde_json::to_string(&init_frame) {
-        if socket.send(Message::Text(json.into())).await.is_err() {
-            if let Some(sid) = session_id {
-                hub.adjust_viewers(sid, -1);
+    // Kirim Unified Table Aggregate Snapshot (Branding + Order Items + Optional Active Brew) instan (< 10ms)
+    if resolved.seat.is_some() {
+        let seat_frame = MirrorDownstreamFrame::SeatPosUpdate(resolved.clone());
+        if let Ok(json) = serde_json::to_string(&seat_frame) {
+            if socket.send(Message::Text(json.into())).await.is_err() {
+                if let Some(sid) = session_id {
+                    hub.adjust_viewers(sid, -1);
+                }
+                return;
             }
-            return;
+        }
+    }
+    if let Some(ref snap) = resolved.active_brew_session {
+        let brew_frame = MirrorDownstreamFrame::MirrorSnapshot(snap.clone());
+        if let Ok(json) = serde_json::to_string(&brew_frame) {
+            if socket.send(Message::Text(json.into())).await.is_err() {
+                if let Some(sid) = session_id {
+                    hub.adjust_viewers(sid, -1);
+                }
+                return;
+            }
         }
     }
 

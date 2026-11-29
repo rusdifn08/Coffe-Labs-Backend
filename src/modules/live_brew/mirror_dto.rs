@@ -4,8 +4,9 @@ use serde_json::Value;
 use uuid::Uuid;
 use validator::Validate;
 
-use crate::modules::live_brew::mirror_protocol::{
-    CafeSeatKind, LiveBrewMirrorPhase, LiveTimerStatus,
+use crate::modules::live_brew::{
+    mirror_protocol::{CafeSeatKind, LiveBrewMirrorPhase, LiveTimerStatus},
+    table_order_dto::TableLiveOrderDto,
 };
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -60,6 +61,12 @@ pub struct CafeSeatDto {
     pub active_pos_order_status: Option<String>,
     pub qr_scan_count: i64,
     pub is_active: bool,
+    #[serde(default)]
+    pub active_items_count: i64,
+    #[serde(default)]
+    pub active_processing_count: i64,
+    #[serde(default)]
+    pub min_eta_target_server_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize, Validate)]
@@ -169,6 +176,8 @@ pub struct BrandedSeatResolutionDto {
     pub branding: Option<BusinessBrandingDto>,
     pub seat: Option<CafeSeatDto>,
     pub pos_order_progress: Option<PosOrderProgressDto>,
+    #[serde(default)]
+    pub active_order: Option<TableLiveOrderDto>,
     pub active_brew_session: Option<LiveSessionMirrorSnapshot>,
     pub server_epoch_ms: i64,
 }

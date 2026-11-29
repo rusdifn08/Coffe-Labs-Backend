@@ -20,10 +20,11 @@ use crate::{
         },
         mirror_models::slugify_livebrew_segment,
         mirror_protocol::CafeSeatKind,
-        repositories::branding_seat_repo,
+        repositories::{branding_seat_repo, table_order_repo},
         services::{
             mirror_state_machine::{row_to_branding_dto, row_to_seat_dto},
             pos_order_sync_bridge,
+            table_order_kds_service::ensure_default_branding,
         },
     },
 };
@@ -55,14 +56,20 @@ pub async fn list_my_seats(
     State(state): State<AppState>,
     RequireTier(claims, _): RequireTier<TierBusiness>,
 ) -> AppResult<Json<ApiResponse<Vec<CafeSeatDto>>>> {
-    let Some(branding) = branding_seat_repo::fetch_branding_by_owner(&state.pool, claims.sub).await?
-    else {
-        return Ok(ApiResponse::ok("Belum ada meja/kursi terdaftar.", Vec::new()));
-    };
+    let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
     let rows = branding_seat_repo::list_seats_for_store(&state.pool, branding.store_id).await?;
+    let aggs = table_order_repo::fetch_seat_aggregates_for_store(&state.pool, branding.store_id).await?;
     let dtos = rows
         .iter()
-        .map(|r| row_to_seat_dto(r, &branding.cafe_slug))
+        .map(|r| {
+            let mut dto = row_to_seat_dto(r, &branding.cafe_slug);
+            if let Some(&(items_cnt, proc_cnt, min_eta)) = aggs.get(&r.id) {
+                dto.active_items_count = items_cnt;
+                dto.active_processing_count = proc_cnt;
+                dto.min_eta_target_server_ms = min_eta;
+            }
+            dto
+        })
         .collect();
     Ok(ApiResponse::ok("Daftar meja & kursi kafe berhasil dimuat.", dtos))
 }
@@ -72,7 +79,7 @@ pub async fn create_seat(
     RequireTier(claims, _): RequireTier<TierBusiness>,
     ValidatedJson(req): ValidatedJson<CreateSeatRequest>,
 ) -> AppResult<(StatusCode, Json<ApiResponse<CafeSeatDto>>)> {
-    let branding = ensure_default_branding(&state, claims.sub, &claims.username).await?;
+    let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
     let slug = slugify_livebrew_segment(
         req.seat_slug.as_deref().unwrap_or(&req.seat_label),
         48,
@@ -108,7 +115,7 @@ pub async fn create_seat_batch(
     if end < start {
         return Err(LiveBrewError::SeatSlugConflict("Rentang nomor tidak valid".into()).into());
     }
-    let branding = ensure_default_branding(&state, claims.sub, &claims.username).await?;
+    let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
     let kind = req.seat_kind.unwrap_or(CafeSeatKind::Meja);
     let zone = req.zone_area.as_deref().unwrap_or("Main Area");
     let cap = req.capacity_persons.unwrap_or(2);
@@ -170,30 +177,4 @@ pub async fn delete_seat(
         return Err(LiveBrewError::SeatNotFound(seat_id.to_string()).into());
     }
     Ok(ApiResponse::ok("Barcode meja/kursi berhasil dihapus.", true))
-}
-
-async fn ensure_default_branding(
-    state: &AppState,
-    owner_id: uuid::Uuid,
-    username: &str,
-) -> Result<crate::modules::live_brew::mirror_models::BusinessBrandingRow, LiveBrewError> {
-    if let Some(existing) = branding_seat_repo::fetch_branding_by_owner(&state.pool, owner_id).await? {
-        return Ok(existing);
-    }
-    let slug = slugify_livebrew_segment(&format!("cafe-{}", username), 64);
-    let req = UpsertBrandingRequest {
-        cafe_slug: slug,
-        cafe_display_name: format!("{} Coffee Bar", username),
-        logo_cloudinary_url: None,
-        logo_cloudinary_public_id: None,
-        primary_color_hex: Some("#12100E".to_string()),
-        accent_color_hex: Some("#D4A373".to_string()),
-        welcome_message: None,
-        wifi_ssid: None,
-        wifi_password: None,
-        instagram_handle: None,
-        show_pos_queue_position: Some(true),
-        show_live_bean_details: Some(true),
-    };
-    branding_seat_repo::upsert_branding(&state.pool, owner_id, &req).await
 }

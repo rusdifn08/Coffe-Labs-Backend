@@ -46,6 +46,9 @@ pub fn row_to_seat_dto(r: &CafeSeatRow, cafe_slug: &str) -> CafeSeatDto {
         active_pos_order_status: r.active_pos_order_status.clone(),
         qr_scan_count: r.qr_scan_count,
         is_active: r.is_active,
+        active_items_count: 0,
+        active_processing_count: 0,
+        min_eta_target_server_ms: None,
     }
 }
 
@@ -56,7 +59,7 @@ pub fn row_to_mirror_snapshot(
 ) -> LiveSessionMirrorSnapshot {
     let phase = LiveBrewMirrorPhase::from_str_lossy(&r.phase);
     let (share_url, deep_link_url) = match branded_override {
-        Some((c_slug, s_slug)) => (build_branded_seat_url(c_slug, s_slug), build_branded_seat_deeplink(c_slug, s_slug)),
+        Some((c, s)) => (build_branded_seat_url(c, s), build_branded_seat_deeplink(c, s)),
         None => (build_personal_share_url(&r.share_code), format!("coffeelabs://livebrew/{}", r.share_code)),
     };
     LiveSessionMirrorSnapshot {
