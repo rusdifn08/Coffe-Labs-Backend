@@ -99,5 +99,13 @@ pub async fn dispatch_upgrade_side_effects(
         first_enqueued_at: now,
     });
 
+    if upgraded.tier.eq_ignore_ascii_case("business") {
+        crate::modules::business_radar::services::business_radar_service::trigger_rtree_hot_reload(
+            state,
+            None,
+        )
+        .await;
+    }
+
     Ok(fresh_access_token)
 }

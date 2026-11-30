@@ -8,6 +8,7 @@ pub mod beans_radar;
 pub mod brew_logs;
 pub mod brew_methods_audit;
 pub mod business_pos;
+pub mod business_radar;
 pub mod chat;
 pub mod cloud_assets;
 pub mod communities;

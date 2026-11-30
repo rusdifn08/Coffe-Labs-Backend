@@ -13,7 +13,7 @@ use crate::{
         attach_governor_layer, build_cors_layer, telemetry_and_security_middleware,
     },
     modules::{
-        admin_control, affiliate, auth, barista_toolkit, bean_scanner, beans, beans_radar, brew_logs, brew_methods_audit, business_pos,
+        admin_control, affiliate, auth, barista_toolkit, bean_scanner, beans, beans_radar, brew_logs, brew_methods_audit, business_pos, business_radar,
         chat, cloud_assets, communities,
         gamification, live_brew, marketplace, media, monitoring, notifications, platform,
         qris_billing, radar, rbac,
@@ -59,6 +59,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(media::routes::router())
         .merge(gamification::routes::router())
         .merge(business_pos::routes::router())
+        .merge(business_radar::routes::router())
         .merge(bean_scanner::routes::router())
         .merge(vision_dataset::routes::router())
         .merge(chat::routes::router())

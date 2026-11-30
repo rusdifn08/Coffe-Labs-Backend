@@ -71,6 +71,40 @@ pub fn compute_category_flags(
     flags
 }
 
+pub fn compute_effective_category_flags(
+    category: &str,
+    sells_roast_beans: bool,
+    has_manual_brew_v60: bool,
+    is_business_priority: bool,
+    enable_cafe_priority: bool,
+    enable_beans_priority: bool,
+) -> u16 {
+    let mut flags = compute_category_flags(
+        category,
+        sells_roast_beans || (is_business_priority && enable_beans_priority),
+        has_manual_brew_v60,
+    );
+    if !is_business_priority {
+        return flags;
+    }
+    if enable_beans_priority {
+        flags |= FLAG_BEAN_SELLER;
+    } else {
+        flags &= !(FLAG_BEAN_SELLER | FLAG_ROASTERY);
+    }
+    if enable_cafe_priority {
+        if (flags & (FLAG_SPECIALTY_CAFE | FLAG_COFFEE_SHOP | FLAG_CAFE_RESTO | FLAG_ROASTERY)) == 0 {
+            flags |= FLAG_COFFEE_SHOP;
+        }
+    } else {
+        flags &= !(FLAG_SPECIALTY_CAFE | FLAG_COFFEE_SHOP | FLAG_CAFE_RESTO | FLAG_ROASTERY);
+        if enable_beans_priority {
+            flags |= FLAG_BEAN_SELLER;
+        }
+    }
+    flags
+}
+
 pub fn matches_strict_filter(
     flags: u16,
     scope: StrictRadarScope,

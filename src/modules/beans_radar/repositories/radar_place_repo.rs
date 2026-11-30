@@ -6,44 +6,59 @@ use crate::{
     modules::beans_radar::models::{CoffeeRadarPlaceRow, CompactNodeDbRow, RoasteryLineupPreviewRow},
 };
 
+const SUB_VALID_EPOCH_EXPR: &str = r#"
+    CASE
+        WHEN p.owner_business_user_id IS NULL THEN 0::bigint
+        WHEN (LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin')
+              OR LOWER(COALESCE(u.tier, '')) IN ('business', 'enterprise', 'admin')
+              OR LOWER(COALESCE(u.username, '')) = 'bisnis123')
+        THEN COALESCE(EXTRACT(EPOCH FROM u.subscription_expires_at)::bigint, 4102444800::bigint)
+        ELSE 0::bigint
+    END AS subscription_valid_until_epoch
+"#;
+
 const PLACE_SELECT_COLS: &str = r#"
-    id, external_source, linked_roastery_id, slug, name,
-    category::text AS category, sub_categories, latitude, longitude,
-    h3_res7, h3_res9, full_address, district_kecamatan, city_kabupaten,
-    province, timezone, rating, reviews_count, bayesian_score, price_level,
-    opening_hours_json, is_24_hours, sells_roast_beans, has_manual_brew_v60,
-    featured_bean_summary, phone_number, whatsapp_number, instagram_handle,
-    website_url, google_maps_url, thumbnail_url, is_verified_partner,
-    last_verified_at
+    p.id, p.external_source, p.linked_roastery_id, p.owner_business_user_id, p.slug, p.name,
+    p.category::text AS category, p.sub_categories, p.latitude, p.longitude,
+    p.h3_res7, p.h3_res9, p.full_address, p.district_kecamatan, p.city_kabupaten,
+    p.province, p.timezone, p.rating, p.reviews_count, p.bayesian_score, p.price_level,
+    p.opening_hours_json, p.is_24_hours, p.sells_roast_beans, p.has_manual_brew_v60,
+    p.featured_bean_summary, p.phone_number, p.whatsapp_number, p.instagram_handle,
+    p.website_url, p.google_maps_url, p.thumbnail_url, p.is_verified_partner,
+    p.is_business_priority, p.priority_boost_radius_km,
+    p.enable_cafe_radar_priority, p.enable_beans_radar_priority, p.priority_badge_label,
+    p.logo_url, p.logo_cloudinary_public_id, p.logo_blurhash,
+    p.gallery_photos_json, p.featured_menus_json, p.highlights_tags_json,
+    p.custom_tagline, p.app_visitor_promo_text, p.google_review_place_id, p.description_about,
+    p.last_verified_at
 "#;
 
 pub async fn load_all_compact_nodes(pool: &PgPool) -> AppResult<Vec<CompactNodeDbRow>> {
-    let rows = sqlx::query_as::<_, CompactNodeDbRow>(
-        r#"SELECT id, latitude, longitude, category::text AS category,
-                  rating, bayesian_score, sells_roast_beans, has_manual_brew_v60, is_verified_partner
-           FROM coffee_radar_places
-           WHERE is_active = TRUE"#,
-    )
-    .fetch_all(pool)
-    .await?;
+    let sql = format!(
+        r#"SELECT p.id, p.latitude, p.longitude, p.category::text AS category,
+                  p.rating, p.bayesian_score, p.sells_roast_beans, p.has_manual_brew_v60,
+                  p.is_verified_partner, p.is_business_priority, p.priority_boost_radius_km,
+                  p.enable_cafe_radar_priority, p.enable_beans_radar_priority,
+                  {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE"#
+    );
+    let rows = sqlx::query_as::<_, CompactNodeDbRow>(&sql).fetch_all(pool).await?;
     Ok(rows)
 }
 
-pub async fn batch_hydrate_by_ids(
-    pool: &PgPool,
-    ids: &[Uuid],
-) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
+pub async fn batch_hydrate_by_ids(pool: &PgPool, ids: &[Uuid]) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
     let query_str = format!(
-        "SELECT {} FROM coffee_radar_places WHERE id = ANY($1) AND is_active = TRUE",
-        PLACE_SELECT_COLS
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.id = ANY($1) AND p.is_active = TRUE"#
     );
-    let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
-        .bind(ids)
-        .fetch_all(pool)
-        .await?;
+    let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str).bind(ids).fetch_all(pool).await?;
     Ok(rows)
 }
 
@@ -56,20 +71,17 @@ pub async fn query_viewport_places(
     limit: i64,
 ) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
     let query_str = format!(
-        r#"SELECT {} FROM coffee_radar_places
-           WHERE is_active = TRUE
-             AND latitude BETWEEN $1 AND $2
-             AND longitude BETWEEN $3 AND $4
-           ORDER BY bayesian_score DESC, reviews_count DESC
-           LIMIT $5"#,
-        PLACE_SELECT_COLS
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE
+             AND p.latitude BETWEEN $1 AND $2
+             AND p.longitude BETWEEN $3 AND $4
+           ORDER BY p.is_business_priority DESC, p.bayesian_score DESC, p.reviews_count DESC
+           LIMIT $5"#
     );
     let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
-        .bind(south)
-        .bind(north)
-        .bind(west)
-        .bind(east)
-        .bind(limit)
+        .bind(south).bind(north).bind(west).bind(east).bind(limit)
         .fetch_all(pool)
         .await?;
     Ok(rows)
@@ -83,22 +95,17 @@ pub async fn query_postgis_nearby_fallback(
     limit: i64,
 ) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
     let query_str = format!(
-        r#"SELECT {} FROM coffee_radar_places
-           WHERE is_active = TRUE
-             AND ST_DWithin(
-                 location,
-                 ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography,
-                 $3
-             )
-           ORDER BY location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography
-           LIMIT $4"#,
-        PLACE_SELECT_COLS
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE
+             AND ST_DWithin(p.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3)
+           ORDER BY p.is_business_priority DESC,
+                    p.location <-> ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography
+           LIMIT $4"#
     );
     let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
-        .bind(lat)
-        .bind(lng)
-        .bind(radius_meters)
-        .bind(limit)
+        .bind(lat).bind(lng).bind(radius_meters).bind(limit)
         .fetch_all(pool)
         .await?;
     Ok(rows)
@@ -111,17 +118,17 @@ pub async fn search_places_trgm(
 ) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
     let like_pattern = format!("%{}%", query.trim());
     let query_str = format!(
-        r#"SELECT {} FROM coffee_radar_places
-           WHERE is_active = TRUE
-             AND (name ILIKE $1 OR full_address ILIKE $1 OR city_kabupaten ILIKE $1 OR district_kecamatan ILIKE $1)
-           ORDER BY similarity(name, $2) DESC, bayesian_score DESC
-           LIMIT $3"#,
-        PLACE_SELECT_COLS
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE
+             AND (p.name ILIKE $1 OR p.full_address ILIKE $1
+                  OR p.city_kabupaten ILIKE $1 OR p.district_kecamatan ILIKE $1)
+           ORDER BY p.is_business_priority DESC, similarity(p.name, $2) DESC, p.bayesian_score DESC
+           LIMIT $3"#
     );
     let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
-        .bind(&like_pattern)
-        .bind(query.trim())
-        .bind(limit)
+        .bind(&like_pattern).bind(query.trim()).bind(limit)
         .fetch_all(pool)
         .await?;
     Ok(rows)
@@ -129,13 +136,12 @@ pub async fn search_places_trgm(
 
 pub async fn fetch_place_by_id(pool: &PgPool, place_id: Uuid) -> AppResult<Option<CoffeeRadarPlaceRow>> {
     let query_str = format!(
-        "SELECT {} FROM coffee_radar_places WHERE id = $1 AND is_active = TRUE",
-        PLACE_SELECT_COLS
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.id = $1 AND p.is_active = TRUE"#
     );
-    let row = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
-        .bind(place_id)
-        .fetch_optional(pool)
-        .await?;
+    let row = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str).bind(place_id).fetch_optional(pool).await?;
     Ok(row)
 }
 

@@ -204,9 +204,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
 
     spawn_rabbitmq_worker(rabbitmq, state.clone());
-    crate::modules::beans_radar::services::rtree_memory_engine::RTreeMemoryEngine::spawn_background_refresher(
+    crate::modules::beans_radar::services::rtree_pubsub_listener::spawn_rtree_with_hot_reload(
         state.caches.beans_radar_rtree.clone(),
         state.pool.clone(),
+        state.caches.radar_place_l1.clone(),
+        state.redis.active_subscriber(),
     );
     crate::modules::brew_methods_audit::services::alarm_wakeup_worker::spawn_cold_brew_alarm_worker(
         state.pool.clone(),

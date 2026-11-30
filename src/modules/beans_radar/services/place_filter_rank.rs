@@ -1,10 +1,14 @@
 use crate::modules::beans_radar::{
     category_bitmask::{
-        compute_category_flags, matches_strict_filter, StrictCategoryFilter, StrictRadarScope,
+        compute_effective_category_flags, matches_strict_filter, StrictCategoryFilter, StrictRadarScope,
     },
     dto::RadarPlaceCardDto,
     models::CoffeeRadarPlaceRow,
-    services::{place_mapper::to_place_card_dto, rtree_memory_engine::RTreeQueryFilter},
+    services::{
+        place_mapper::to_place_card_dto,
+        priority_ranker::PriorityCandidateMeta,
+        rtree_memory_engine::RTreeQueryFilter,
+    },
     spatial_math::compute_smart_discovery_score,
 };
 
@@ -62,7 +66,7 @@ pub fn filter_post_hydrated(
     search: Option<&str>,
     min_rating: Option<f32>,
     sells_beans: Option<bool>,
-) -> Vec<RadarPlaceCardDto> {
+) -> Vec<(RadarPlaceCardDto, PriorityCandidateMeta)> {
     let needle = search.unwrap_or("").trim().to_lowercase();
     let scope = StrictRadarScope::parse_opt(radar_scope, sells_beans);
     let strict_cat = StrictCategoryFilter::parse_opt(strict_category.or(legacy_category));
@@ -72,7 +76,14 @@ pub fn filter_post_hydrated(
 
     rows.into_iter()
         .filter(|r| {
-            let flags = compute_category_flags(&r.category, r.sells_roast_beans, r.has_manual_brew_v60);
+            let flags = compute_effective_category_flags(
+                &r.category,
+                r.sells_roast_beans,
+                r.has_manual_brew_v60,
+                r.is_business_priority,
+                r.enable_cafe_radar_priority,
+                r.enable_beans_radar_priority,
+            );
             matches_strict_filter(flags, scope, strict_cat)
         })
         .filter(|r| r.rating >= min_r)
@@ -83,7 +94,14 @@ pub fn filter_post_hydrated(
                 || r.full_address.to_lowercase().contains(&needle)
                 || r.city_kabupaten.to_lowercase().contains(&needle)
         })
-        .map(|r| to_place_card_dto(&r, lat, lng))
-        .filter(|c| !only_open || c.open_status.is_open_now)
+        .filter_map(|r| {
+            let meta = PriorityCandidateMeta::from_row(&r);
+            let dto = to_place_card_dto(&r, lat, lng);
+            if only_open && !dto.open_status.is_open_now {
+                None
+            } else {
+                Some((dto, meta))
+            }
+        })
         .collect()
 }

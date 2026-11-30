@@ -30,7 +30,6 @@ pub struct RTreeQueryFilter {
     pub sells_beans_only: bool,
 }
 
-/// Mesin spasial L1 Lock-Free In-Memory R*-Tree berbasis proyeksi Unit Sphere 3D.
 pub struct RTreeMemoryEngine {
     tree: ArcSwap<RTree<CompactSpatialNode>>,
     node_count: AtomicUsize,
@@ -50,30 +49,25 @@ impl RTreeMemoryEngine {
         self.node_count.load(Ordering::Relaxed)
     }
 
-    /// Memuat ulang seluruh titik aktif dari NeonDB dan membangun ulang R*-Tree via `bulk_load`.
     pub async fn reload_from_db(&self, pool: &PgPool) -> usize {
         let _ = favorite_place_repo::sync_published_business_roasteries(pool).await;
         match radar_place_repo::load_all_compact_nodes(pool).await {
             Ok(rows) => {
-                let nodes: Vec<CompactSpatialNode> =
-                    rows.iter().map(CompactSpatialNode::from_compact_row).collect();
+                let nodes: Vec<CompactSpatialNode> = rows.iter().map(CompactSpatialNode::from_compact_row).collect();
                 let count = nodes.len();
-                let new_tree = RTree::bulk_load(nodes);
-                self.tree.store(Arc::new(new_tree));
+                self.tree.store(Arc::new(RTree::bulk_load(nodes)));
                 self.node_count.store(count, Ordering::Relaxed);
-                self.last_refresh_epoch
-                    .store(Utc::now().timestamp(), Ordering::Relaxed);
-                info!(count, "🗺️ Beans Radar L1 R*-Tree dimuat ulang dengan proyeksi 3D Unit Sphere.");
+                self.last_refresh_epoch.store(Utc::now().timestamp(), Ordering::Relaxed);
+                info!(count, "🗺️ Beans Radar L1 R*-Tree dimuat ulang.");
                 count
             }
             Err(err) => {
-                warn!(error = %err, "Gagal memuat ulang R*-Tree Beans Radar dari NeonDB.");
+                warn!(error = %err, "Gagal memuat ulang R*-Tree Beans Radar.");
                 self.loaded_nodes_count()
             }
         }
     }
 
-    /// Menjalankan auto-refresh R*-Tree setiap 5 menit di background tanpa blocking request baca.
     pub fn spawn_background_refresher(engine: Arc<Self>, pool: PgPool) {
         tokio::spawn(async move {
             engine.reload_from_db(&pool).await;
@@ -86,7 +80,6 @@ impl RTreeMemoryEngine {
         });
     }
 
-    /// Mengembalikan kandidat terurut berjarak <= `radius_km` dalam < 0.1 ms menggunakan `locate_within_distance`.
     pub fn locate_within_radius(
         &self,
         lat: f64,
@@ -99,62 +92,67 @@ impl RTreeMemoryEngine {
         if guard.size() == 0 {
             return Vec::new();
         }
+        let now_epoch = Utc::now().timestamp();
         let query_pt = to_unit_sphere(lat, lng);
         let max_chord_sq = chord_dist_sq_for_meters(radius_km * 1000.0);
+        let mut priority_hits = Vec::new();
+        let mut organic_hits = Vec::new();
 
-        let mut matched: Vec<RTreeCandidate> = guard
-            .locate_within_distance(query_pt, max_chord_sq)
-            .filter(|node| Self::matches_filter(node, filter))
-            .map(|node| RTreeCandidate {
-                place_id: node.place_id,
-                distance_meters: haversine_meters(lat, lng, node.latitude, node.longitude),
-            })
-            .collect();
+        for node in guard.locate_within_distance(query_pt, max_chord_sq) {
+            if !Self::matches_filter(node, filter) {
+                continue;
+            }
+            let dist_m = haversine_meters(lat, lng, node.latitude, node.longitude);
+            let active_boost = node.is_business_priority
+                && now_epoch <= node.subscription_valid_until_epoch
+                && dist_m <= f64::from(node.priority_radius_meters);
+            let cand = RTreeCandidate { place_id: node.place_id, distance_meters: dist_m };
+            if active_boost { priority_hits.push(cand); } else { organic_hits.push(cand); }
+        }
 
-        matched.sort_by(|a, b| a.distance_meters.total_cmp(&b.distance_meters));
-        matched.truncate(max_candidates);
-        matched
+        priority_hits.sort_by(|a, b| a.distance_meters.total_cmp(&b.distance_meters));
+        organic_hits.sort_by(|a, b| a.distance_meters.total_cmp(&b.distance_meters));
+        organic_hits.truncate(max_candidates.saturating_sub(priority_hits.len()));
+        priority_hits.extend(organic_hits);
+        priority_hits
     }
 
-    /// Pencarian K-Nearest Neighbors global se-Indonesia saat pengguna meminta mode terdekat tanpa batas radius ketat.
-    pub fn knn_nearest(
-        &self,
-        lat: f64,
-        lng: f64,
-        filter: &RTreeQueryFilter,
-        k: usize,
-    ) -> Vec<RTreeCandidate> {
+    pub fn knn_nearest(&self, lat: f64, lng: f64, filter: &RTreeQueryFilter, k: usize) -> Vec<RTreeCandidate> {
         let guard = self.tree.load();
         if guard.size() == 0 {
             return Vec::new();
         }
-        let query_pt = to_unit_sphere(lat, lng);
         guard
-            .nearest_neighbor_iter(query_pt)
-            .filter(|node| Self::matches_filter(node, filter))
+            .nearest_neighbor_iter(to_unit_sphere(lat, lng))
+            .filter(|n| Self::matches_filter(n, filter))
             .take(k)
-            .map(|node| RTreeCandidate {
-                place_id: node.place_id,
-                distance_meters: haversine_meters(lat, lng, node.latitude, node.longitude),
-            })
+            .map(|n| RTreeCandidate { place_id: n.place_id, distance_meters: haversine_meters(lat, lng, n.latitude, n.longitude) })
             .collect()
     }
 
-    /// Mengembalikan node terdekat dalam radius `max_meters` untuk reverse-geocoding presisi.
-    pub fn nearest_place_id_within_radius(
-        &self,
-        lat: f64,
-        lng: f64,
-        max_meters: f64,
-    ) -> Option<(Uuid, f64)> {
+    pub fn nearest_place_id_within_radius(&self, lat: f64, lng: f64, max_meters: f64) -> Option<(Uuid, f64)> {
         let guard = self.tree.load();
         if guard.size() == 0 {
             return None;
         }
-        let query_pt = to_unit_sphere(lat, lng);
-        let node = guard.nearest_neighbor(query_pt)?;
+        let node = guard.nearest_neighbor(to_unit_sphere(lat, lng))?;
         let dist = haversine_meters(lat, lng, node.latitude, node.longitude);
         (dist <= max_meters).then_some((node.place_id, dist))
+    }
+
+    pub fn find_nearby_claim_candidates(&self, lat: f64, lng: f64, max_meters: f64) -> Vec<(Uuid, f64)> {
+        let guard = self.tree.load();
+        if guard.size() == 0 {
+            return Vec::new();
+        }
+        let mut out: Vec<(Uuid, f64)> = guard
+            .locate_within_distance(to_unit_sphere(lat, lng), chord_dist_sq_for_meters(max_meters))
+            .map(|n| (n.place_id, haversine_meters(lat, lng, n.latitude, n.longitude)))
+            .filter(|(_, d)| *d <= max_meters)
+            .collect();
+        out.sort_by(|a, b| a.1.total_cmp(&b.1));
+        out.truncate(8);
+        out
     }
 
     fn matches_filter(node: &CompactSpatialNode, filter: &RTreeQueryFilter) -> bool {
@@ -164,9 +162,6 @@ impl RTreeMemoryEngine {
         if node.rating_x10 < filter.min_rating_x10 {
             return false;
         }
-        if filter.sells_beans_only && !node.sells_roast_beans {
-            return false;
-        }
-        true
+        !filter.sells_beans_only || node.sells_roast_beans
     }
 }

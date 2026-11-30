@@ -1,9 +1,11 @@
 use std::time::Instant;
+use chrono::Utc;
 use uuid::Uuid;
 
 use crate::{
     core::{error::AppResult, AppState},
     modules::beans_radar::{
+        category_bitmask::StrictRadarScope,
         dto::{
             NearbyQueryParams, NearbyRadarResponseDto, RadarPlaceCardDto, SearchQueryParams,
             ViewportQueryParams,
@@ -12,8 +14,9 @@ use crate::{
         repositories::radar_place_repo,
         services::{
             h3_cache_service::H3CacheService,
-            place_filter_rank::{build_filter, filter_post_hydrated, sort_cards},
+            place_filter_rank::{build_filter, filter_post_hydrated},
             place_mapper::to_place_card_dto,
+            priority_ranker::partition_and_rank_with_business_priority,
         },
         spatial_math::validate_coordinates,
     },
@@ -51,7 +54,6 @@ pub async fn query_nearby(
         .beans_radar_rtree
         .locate_within_radius(lat, lng, radius_km, &filter, candidate_cap);
 
-    // Jika radius lokal sangat sepi (misal luar Jawa) namun index berisi data nasional, perluas dengan KNN terdekat.
     if candidates.is_empty() && total_indexed > 0 && radius_km >= 100.0 {
         candidates = state.caches.beans_radar_rtree.knn_nearest(lat, lng, &filter, limit);
     }
@@ -79,7 +81,7 @@ pub async fn query_nearby(
         (Vec::new(), "L1_RTREE_EMPTY_RADIUS")
     };
 
-    let mut cards = filter_post_hydrated(
+    let filtered = filter_post_hydrated(
         rows,
         lat,
         lng,
@@ -91,7 +93,14 @@ pub async fn query_nearby(
         params.min_rating,
         params.sells_beans,
     );
-    sort_cards(&mut cards, params.sort.as_deref());
+    let scope = StrictRadarScope::parse_opt(params.radar_scope.as_deref(), params.sells_beans);
+    let mut cards = partition_and_rank_with_business_priority(
+        filtered,
+        radius_km,
+        scope,
+        params.sort.as_deref(),
+        Utc::now().timestamp(),
+    );
     let total_matched = cards.len();
     cards.truncate(limit);
 
@@ -128,7 +137,7 @@ pub async fn query_viewport(
     )
     .await?;
 
-    let mut cards = filter_post_hydrated(
+    let filtered = filter_post_hydrated(
         rows,
         center_lat,
         center_lng,
@@ -140,7 +149,14 @@ pub async fn query_viewport(
         params.min_rating,
         params.sells_beans,
     );
-    cards.sort_by(|a, b| b.bayesian_score.total_cmp(&a.bayesian_score));
+    let scope = StrictRadarScope::parse_opt(params.radar_scope.as_deref(), params.sells_beans);
+    let mut cards = partition_and_rank_with_business_priority(
+        filtered,
+        10.0,
+        scope,
+        Some("rating"),
+        Utc::now().timestamp(),
+    );
     let total_matched = cards.len();
     cards.truncate(limit);
 

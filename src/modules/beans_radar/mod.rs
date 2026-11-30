@@ -8,3 +8,4 @@ pub mod repositories;
 pub mod routes;
 pub mod services;
 pub mod spatial_math;
+pub mod spatial_node;

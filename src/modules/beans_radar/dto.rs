@@ -50,6 +50,25 @@ pub struct OpenStatusDto {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RadarFeaturedMenuDto {
+    pub name: String,
+    #[serde(default)]
+    pub category: String,
+    pub price_idr: i64,
+    #[serde(default)]
+    pub is_best_seller: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RadarGalleryPhotoDto {
+    pub url: String,
+    pub public_id: Option<String>,
+    pub blurhash: Option<String>,
+    #[serde(default)]
+    pub size_bytes: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RadarPlaceCardDto {
     pub id: Uuid,
     pub slug: String,
@@ -79,6 +98,14 @@ pub struct RadarPlaceCardDto {
     pub google_maps_url: Option<String>,
     pub thumbnail_url: Option<String>,
     pub is_verified_partner: bool,
+    pub is_business_priority: bool,
+    pub priority_badge_label: Option<String>,
+    pub priority_boost_radius_km: Option<f32>,
+    pub logo_url: Option<String>,
+    pub custom_tagline: Option<String>,
+    pub app_visitor_promo_text: Option<String>,
+    pub highlights_tags: Vec<String>,
+    pub featured_menus: Vec<RadarFeaturedMenuDto>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -106,6 +133,9 @@ pub struct RadarPlaceDetailDto {
     pub instagram_handle: Option<String>,
     pub website_url: Option<String>,
     pub is_favorite: bool,
+    pub description_about: String,
+    pub gallery_photos: Vec<RadarGalleryPhotoDto>,
+    pub google_review_place_id: Option<String>,
     pub linked_roastery_lineups: Vec<RadarLineupPreviewDto>,
 }
 
