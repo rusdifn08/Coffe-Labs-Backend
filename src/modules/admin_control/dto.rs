@@ -104,12 +104,15 @@ impl From<AffiliateControlRow> for AffiliateProgramControlDto {
     }
 }
 
+pub use crate::modules::admin_control::live_brew_dto::LiveBrewAccessConfigDto;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ControlSnapshotDto {
     pub config_version: i64, pub global_maintenance_mode: bool,
     pub global_maintenance_message: Option<String>, pub connected_clients: usize,
     pub features: Vec<FeatureControlDto>, pub plans: Vec<DynamicPlanPricingDto>,
     #[serde(default)] pub affiliate_config: AffiliateProgramControlDto,
+    #[serde(default)] pub live_brew_config: LiveBrewAccessConfigDto,
     pub updated_at: DateTime<Utc>,
 }
 

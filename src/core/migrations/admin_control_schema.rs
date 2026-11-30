@@ -52,7 +52,7 @@ pub fn statements() -> &'static [&'static str] {
             ('JURNAL_BREW',        'Jurnal Brew',            'EKOSISTEM_KOMUNITAS', '/brew-journal',        '["/api/v1/brew-logs"]'::jsonb, 9),
             ('SOCIAL_COFFEE',      'Social Coffee',          'EKOSISTEM_KOMUNITAS', '/social',              '["/api/v1/social", "/api/v1/chat", "/api/v1/communities"]'::jsonb, 10),
             ('FAVORITE_RECIPES',   'Favorite',               'EKOSISTEM_KOMUNITAS', '/favorites',           '["/api/v1/favorites"]'::jsonb, 11),
-            ('LIVE_BREW_QR',       'Live Brew QR',           'EKOSISTEM_KOMUNITAS', '/livebrew',            '["/api/v1/live-brew"]'::jsonb, 12),
+            ('LIVE_BREW_QR',       'Live Brew QR',           'EKOSISTEM_KOMUNITAS', '/livebrew',            '["/api/v1/livebrew", "/api/v1/live-brew"]'::jsonb, 12),
             ('SMART_BREW_AI',      'Smart Brew AI',          'LAB_EKSTRAKSI_AI',    '/toolkit/smart-brew',  '["/api/v1/recommendations"]'::jsonb, 13),
             ('AI_BEAN_SCANNER',    'Studio AI & Scanner',    'LAB_EKSTRAKSI_AI',    '/in-app-trainer',      '["/api/v1/bean-scanner", "/api/v1/vision-dataset"]'::jsonb, 14),
             ('DIAL_IN_ASSISTANT',  'Asisten Dial-In',        'LAB_EKSTRAKSI_AI',    '/dial-in',             '[]'::jsonb, 15),

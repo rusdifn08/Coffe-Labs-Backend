@@ -19,9 +19,9 @@ use crate::{
     modules::admin_control::{
         dto::{
             AffiliateProgramControlDto, ControlSnapshotDto, ControlWsFrame, DynamicPlanPricingDto,
-            FeatureControlDto,
+            FeatureControlDto, LiveBrewAccessConfigDto,
         },
-        repositories::{feature_control_repo, pricing_control_repo},
+        repositories::{feature_control_repo, live_brew_control_repo, pricing_control_repo},
         services::redis_control_subscriber::spawn_redis_control_subscriber,
     },
 };
@@ -43,7 +43,8 @@ impl RuntimeSnapshotStore {
         let initial = ControlSnapshotDto {
             config_version: 1, global_maintenance_mode: false, global_maintenance_message: None,
             connected_clients: 0, features: Vec::new(), plans: Vec::new(),
-            affiliate_config: AffiliateProgramControlDto::default(), updated_at: Utc::now(),
+            affiliate_config: AffiliateProgramControlDto::default(),
+            live_brew_config: LiveBrewAccessConfigDto::default(), updated_at: Utc::now(),
         };
         Arc::new(Self {
             snapshot: ArcSwap::from_pointee(initial),
@@ -122,19 +123,14 @@ impl RuntimeSnapshotStore {
             .map(DynamicPlanPricingDto::from)
             .collect();
         let affiliate_config = pricing_control_repo::fetch_affiliate_control(pool)
-            .await
-            .map(AffiliateProgramControlDto::from)
-            .unwrap_or_default();
+            .await.map(AffiliateProgramControlDto::from).unwrap_or_default();
+        let live_brew_config = live_brew_control_repo::fetch_live_brew_control(pool)
+            .await.map(LiveBrewAccessConfigDto::from).unwrap_or_default();
 
         let snap = ControlSnapshotDto {
-            config_version: meta.config_version,
-            global_maintenance_mode: meta.global_maintenance_mode,
-            global_maintenance_message: meta.global_maintenance_message,
-            connected_clients: self.connected_clients(),
-            features,
-            plans,
-            affiliate_config,
-            updated_at: meta.updated_at,
+            config_version: meta.config_version, global_maintenance_mode: meta.global_maintenance_mode,
+            global_maintenance_message: meta.global_maintenance_message, connected_clients: self.connected_clients(),
+            features, plans, affiliate_config, live_brew_config, updated_at: meta.updated_at,
         };
         self.snapshot.store(Arc::new(snap.clone()));
         Ok(snap)

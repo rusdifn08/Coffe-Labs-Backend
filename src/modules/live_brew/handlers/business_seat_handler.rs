@@ -8,7 +8,7 @@ use uuid::Uuid;
 use crate::{
     core::{
         error::{ApiResponse, AppResult},
-        extractors::{RequireTier, TierBusiness, ValidatedJson},
+        extractors::{AuthUser, ValidatedJson},
         AppState,
     },
     modules::live_brew::{
@@ -22,6 +22,7 @@ use crate::{
         mirror_protocol::CafeSeatKind,
         repositories::{branding_seat_repo, table_order_repo},
         services::{
+            live_brew_access_guard,
             mirror_state_machine::{row_to_branding_dto, row_to_seat_dto},
             pos_order_sync_bridge,
             table_order_kds_service::ensure_default_branding,
@@ -31,8 +32,9 @@ use crate::{
 
 pub async fn get_my_branding(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
 ) -> AppResult<Json<ApiResponse<Option<BusinessBrandingDto>>>> {
+    live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let row = branding_seat_repo::fetch_branding_by_owner(&state.pool, claims.sub).await?;
     Ok(ApiResponse::ok(
         "Konfigurasi branding Live Brew Bisnis dimuat.",
@@ -42,9 +44,10 @@ pub async fn get_my_branding(
 
 pub async fn upsert_my_branding(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
     ValidatedJson(req): ValidatedJson<UpsertBrandingRequest>,
 ) -> AppResult<Json<ApiResponse<BusinessBrandingDto>>> {
+    live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let row = branding_seat_repo::upsert_branding(&state.pool, claims.sub, &req).await?;
     Ok(ApiResponse::ok(
         "Branding kafe & URL kustom Live Brew berhasil disimpan.",
@@ -54,8 +57,9 @@ pub async fn upsert_my_branding(
 
 pub async fn list_my_seats(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
 ) -> AppResult<Json<ApiResponse<Vec<CafeSeatDto>>>> {
+    live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
     let rows = branding_seat_repo::list_seats_for_store(&state.pool, branding.store_id).await?;
     let aggs = table_order_repo::fetch_seat_aggregates_for_store(&state.pool, branding.store_id).await?;
@@ -76,10 +80,12 @@ pub async fn list_my_seats(
 
 pub async fn create_seat(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
     ValidatedJson(req): ValidatedJson<CreateSeatRequest>,
 ) -> AppResult<(StatusCode, Json<ApiResponse<CafeSeatDto>>)> {
+    let (_, _, max_seats) = live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
+    live_brew_access_guard::ensure_seat_quota(&state.pool, branding.store_id, 1, max_seats).await?;
     let slug = slugify_livebrew_segment(
         req.seat_slug.as_deref().unwrap_or(&req.seat_label),
         48,
@@ -107,15 +113,18 @@ pub async fn create_seat(
 
 pub async fn create_seat_batch(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
     ValidatedJson(req): ValidatedJson<CreateSeatBatchRequest>,
 ) -> AppResult<(StatusCode, Json<ApiResponse<Vec<CafeSeatDto>>>)> {
+    let (_, _, max_seats) = live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let start = req.start_number.max(1);
     let end = req.end_number.min(start.saturating_add(49));
     if end < start {
         return Err(LiveBrewError::SeatSlugConflict("Rentang nomor tidak valid".into()).into());
     }
     let branding = ensure_default_branding(&state.pool, claims.sub, &claims.username).await?;
+    let batch_len = usize::try_from((end - start) + 1).unwrap_or(1);
+    live_brew_access_guard::ensure_seat_quota(&state.pool, branding.store_id, batch_len, max_seats).await?;
     let kind = req.seat_kind.unwrap_or(CafeSeatKind::Meja);
     let zone = req.zone_area.as_deref().unwrap_or("Main Area");
     let cap = req.capacity_persons.unwrap_or(2);
@@ -151,9 +160,10 @@ pub async fn create_seat_batch(
 
 pub async fn bind_pos_order_to_seat(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
     ValidatedJson(req): ValidatedJson<PosOrderBindRequest>,
 ) -> AppResult<Json<ApiResponse<BrandedSeatResolutionDto>>> {
+    live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let resolution =
         pos_order_sync_bridge::bind_pos_order_to_seat(&state, claims.sub, &req).await?;
     Ok(ApiResponse::ok(
@@ -164,9 +174,10 @@ pub async fn bind_pos_order_to_seat(
 
 pub async fn delete_seat(
     State(state): State<AppState>,
-    RequireTier(claims, _): RequireTier<TierBusiness>,
+    AuthUser(claims): AuthUser,
     Path(seat_id): Path<Uuid>,
 ) -> AppResult<Json<ApiResponse<bool>>> {
+    live_brew_access_guard::ensure_table_studio_access(&state, &claims).await?;
     let Some(branding) = branding_seat_repo::fetch_branding_by_owner(&state.pool, claims.sub).await?
     else {
         return Err(LiveBrewError::SeatNotFound(seat_id.to_string()).into());

@@ -6,7 +6,7 @@ use axum::{
 use crate::{
     core::AppState,
     modules::admin_control::handlers::{
-        admin_lock_handler, admin_pricing_handler, public_sync_handler,
+        admin_live_brew_handler, admin_lock_handler, admin_pricing_handler, public_sync_handler,
     },
 };
 
@@ -49,6 +49,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/v1/admin/control/affiliate",
             put(admin_pricing_handler::update_affiliate_config),
+        )
+        .route(
+            "/api/v1/admin/control/live-brew",
+            put(admin_live_brew_handler::update_live_brew_config),
         )
         .route(
             "/api/v1/admin/control/audit-logs",

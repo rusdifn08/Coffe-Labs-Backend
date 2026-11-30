@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::{
     core::{
-        error::{ApiResponse, AppResult},
+        error::{ApiResponse, AppError, AppResult},
         extractors::{AuthUser, ValidatedJson},
         AppState,
     },
@@ -17,7 +17,11 @@ use crate::{
         mirror_dto::{CreateRealMirrorSessionRequest, LiveSessionMirrorSnapshot},
         mirror_protocol::BrewerMirrorCommand,
         repositories::{branding_seat_repo, real_mirror_session_repo},
-        services::{mirror_state_machine::row_to_mirror_snapshot, seat_resolution_service},
+        services::{
+            live_brew_access_guard,
+            mirror_state_machine::row_to_mirror_snapshot,
+            seat_resolution_service,
+        },
     },
 };
 
@@ -28,10 +32,17 @@ pub async fn create_real_mirror_session(
     AuthUser(claims): AuthUser,
     ValidatedJson(req): ValidatedJson<CreateRealMirrorSessionRequest>,
 ) -> AppResult<(StatusCode, Json<ApiResponse<LiveSessionMirrorSnapshot>>)> {
+    let (tier, role) = live_brew_access_guard::ensure_broadcast_access(&state, &claims).await?;
+    let cfg = state.admin_control.load_snapshot().live_brew_config.clone();
+    if req.seat_id.is_some() && !cfg.can_access_table_studio(&role, &tier) {
+        return Err(AppError::Forbidden(
+            "Menghubungkan siaran ke QR Meja Kafe memerlukan tier akses Studio Meja dari Admin."
+                .to_string(),
+        ));
+    }
+
     let branding = branding_seat_repo::fetch_branding_by_owner(&state.pool, claims.sub).await?;
-    let is_business = branding.is_some()
-        || claims.tier.eq_ignore_ascii_case("business")
-        || claims.role.eq_ignore_ascii_case("admin");
+    let is_business = branding.is_some() || cfg.can_access_table_studio(&role, &tier);
     let store_id = branding.as_ref().map(|b| b.store_id);
 
     let seat_slug_pair = match (&branding, req.seat_id) {

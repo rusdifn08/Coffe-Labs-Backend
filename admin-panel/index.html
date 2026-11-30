@@ -89,6 +89,9 @@
         <button id="tab-btn-affiliate" onclick="switchTab('affiliate')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
           🤝 Kontrol Afiliasi (<span id="aff-nav-badge">20% • Pro</span>)
         </button>
+        <button id="tab-btn-livebrew" onclick="switchTab('livebrew')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
+          ☕ Kontrol Live Brew (<span id="lb-nav-badge">Free • Bisnis</span>)
+        </button>
         <button id="tab-btn-audit" onclick="switchTab('audit')" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-stone-100 text-stone-700 hover:bg-stone-200 transition">
           📜 Audit Log Admin
         </button>
@@ -224,7 +227,145 @@
       </div>
     </section>
 
-    <!-- TAB 3: AUDIT LOGS -->
+    <!-- TAB 4: LIVE BREW TIER ACCESS & QUOTA ENGINE -->
+    <section id="tab-livebrew" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border-2 border-espresso/30 p-5 sm:p-6 space-y-5 card-shadow">
+        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-stone-200 pb-4">
+          <div>
+            <span class="px-2.5 py-1 rounded-lg text-[10px] font-black uppercase bg-amber-100 text-amber-900 border border-amber-300">REAL-TIME LIVE BREW RBAC</span>
+            <h3 class="text-base sm:text-lg font-extrabold text-roast mt-1.5">☕ Kontrol Akses Live Brew (Free / Pro / Business / Admin) &amp; Kuota Meja</h3>
+            <p class="text-xs text-stone-500 mt-0.5">Atur siapa saja yang dapat menyiarkan seduhan Live Brew (termasuk langsung dari timer <strong>World Recipe</strong>), siapa yang bisa membuka <strong>Studio Meja &amp; QR Kafe</strong>, beserta batas jumlah meja per paket secara real-time.</p>
+          </div>
+          <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-stone-50 border border-stone-200 text-xs font-extrabold text-roast cursor-pointer">
+            <input id="lb-enabled" type="checkbox" checked class="w-4 h-4 accent-emerald-600" onchange="updateLiveBrewPreview()" />
+            Sistem Live Brew Aktif
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- KIRI: HAK AKSES SIARAN LIVE BREW -->
+          <div class="space-y-4 bg-cream/60 p-4 rounded-2xl border border-amber-900/15">
+            <div>
+              <label class="block text-xs font-extrabold text-roast mb-2">1. Siapa yang Bisa Memulai Siaran Live Brew (Broadcast 1:1 &amp; QR Dinamis)?</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="setLiveBrewBroadcastTier('free')" id="lb-bcast-free" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🌍 Semua (Free / Pro / Bisnis)</span>
+                    <span id="lb-bcast-chk-free">●</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Semua user termasuk Free / Trial dapat siaran Live Brew.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewBroadcastTier('pro')" id="lb-bcast-pro" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>⭐ Pro &amp; Business</span>
+                    <span id="lb-bcast-chk-pro">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Khusus pelanggan Pro, Business, &amp; Admin.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewBroadcastTier('business')" id="lb-bcast-business" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🏪 Khusus Business</span>
+                    <span id="lb-bcast-chk-business">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Hanya akun Kafe/Roastery Business &amp; Admin.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewBroadcastTier('admin')" id="lb-bcast-admin" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🛡️ Khusus Admin (QA)</span>
+                    <span id="lb-bcast-chk-admin">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Mode uji internal hanya untuk Superadmin.</p>
+                </button>
+              </div>
+            </div>
+
+            <div class="space-y-2 pt-2 border-t border-amber-900/10">
+              <label class="flex items-center gap-2 text-xs font-bold text-roast cursor-pointer">
+                <input id="lb-world-recipe" type="checkbox" checked class="w-4 h-4 accent-amber-700" onchange="updateLiveBrewPreview()" />
+                Izinkan Tombol Live Brew &amp; Grid Meja dari Timer World Recipe
+              </label>
+              <label class="flex items-center gap-2 text-xs font-bold text-roast cursor-pointer">
+                <input id="lb-public-viewer" type="checkbox" checked class="w-4 h-4 accent-emerald-600" onchange="updateLiveBrewPreview()" />
+                Pelanggan Scan QR Meja / Link Bebas Login (Semua Pengunjung)
+              </label>
+            </div>
+          </div>
+
+          <!-- KANAN: HAK AKSES STUDIO MEJA & KUOTA -->
+          <div class="space-y-4 bg-cream/60 p-4 rounded-2xl border border-amber-900/15">
+            <div>
+              <label class="block text-xs font-extrabold text-roast mb-2">2. Siapa yang Bisa Kelola QR Meja Kafe &amp; Pesanan KDS?</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                <button type="button" onclick="setLiveBrewStudioTier('free')" id="lb-studio-free" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🌍 Free, Pro &amp; Bisnis</span>
+                    <span id="lb-studio-chk-free">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Semua akun dapat membuat QR Meja &amp; order meja.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewStudioTier('pro')" id="lb-studio-pro" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>⭐ Pro &amp; Business</span>
+                    <span id="lb-studio-chk-pro">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Buka Studio Meja &amp; KDS mulai paket Pro.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewStudioTier('business')" id="lb-studio-business" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🏪 Khusus Business</span>
+                    <span id="lb-studio-chk-business">●</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Eksklusif kafe &amp; slow bar paket Business.</p>
+                </button>
+                <button type="button" onclick="setLiveBrewStudioTier('admin')" id="lb-studio-admin" class="p-3 rounded-xl border-2 text-left transition">
+                  <div class="text-xs font-extrabold flex items-center justify-between">
+                    <span>🛡️ Khusus Admin</span>
+                    <span id="lb-studio-chk-admin">○</span>
+                  </div>
+                  <p class="text-[10.5px] text-stone-500 mt-1">Ditutup sementara kecuali akun Admin.</p>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-amber-900/10">
+              <div>
+                <label class="block text-[10.5px] font-bold text-stone-600 mb-1">Kuota Meja Free</label>
+                <input id="lb-max-free" type="number" min="1" max="500" value="4" oninput="updateLiveBrewPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold text-roast bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-bold text-stone-600 mb-1">Kuota Meja Pro</label>
+                <input id="lb-max-pro" type="number" min="1" max="500" value="15" oninput="updateLiveBrewPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold text-roast bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-bold text-stone-600 mb-1">Kuota Meja Bisnis</label>
+                <input id="lb-max-biz" type="number" min="1" max="500" value="100" oninput="updateLiveBrewPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold text-roast bg-white" />
+              </div>
+              <div>
+                <label class="block text-[10.5px] font-bold text-stone-600 mb-1">Maks. Sesi Live</label>
+                <input id="lb-max-sessions" type="number" min="1" max="50" value="3" oninput="updateLiveBrewPreview()" class="w-full px-2.5 py-1.5 rounded-xl border border-stone-300 text-xs font-extrabold text-roast bg-white" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+          <div>
+            <label class="block text-xs font-bold text-stone-600 mb-1">Pesan Upsell / Kustom Saat Tier Belum Mencukupi (Opsional)</label>
+            <input id="lb-upsell-msg" type="text" oninput="updateLiveBrewPreview()" placeholder="Contoh: Fitur Live Brew Meja tersedia untuk mitra Coffee Labs Business." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-xs bg-white" />
+          </div>
+          <div id="lb-live-matrix" class="p-3.5 rounded-xl bg-cream border border-amber-900/20 text-xs space-y-1"></div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-200">
+          <span class="text-xs text-stone-500">Perubahan langsung aktif real-time di seluruh HP barista &amp; pelanggan tanpa update APK.</span>
+          <button onclick="saveLiveBrewConfig()" class="px-5 py-2.5 rounded-xl bg-roast hover:bg-espresso text-white font-extrabold text-xs sm:text-sm transition">
+            ⚡ Simpan &amp; Broadcast Aturan Live Brew Real-Time
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: AUDIT LOGS -->
     <section id="tab-audit" class="hidden space-y-3">
       <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden card-shadow">
         <div class="px-4 py-3 border-b border-stone-200 flex items-center justify-between">
@@ -323,11 +464,25 @@
         buyer_discount_percent: 10,
         allow_free_tier_affiliates: false,
         min_withdrawal_idr: 100000,
+      },
+      live_brew_config: {
+        is_live_brew_enabled: true,
+        broadcast_min_tier: 'free',
+        table_qr_studio_min_tier: 'business',
+        allow_public_viewer_without_login: true,
+        allow_world_recipe_live_brew: true,
+        max_seats_free: 4,
+        max_seats_pro: 15,
+        max_seats_business: 100,
+        max_active_sessions_per_user: 3,
+        custom_upsell_message: '',
       }
     };
     let editingFeatureKey = null;
     let selectedModalStatus = 'MAINTENANCE';
     let allowFreeTierAffiliates = false;
+    let lbBroadcastMinTier = 'free';
+    let lbStudioMinTier = 'business';
     let ws = null;
 
     const STATUS_META = {
@@ -438,6 +593,7 @@
       const lockedCount = (snap.features || []).filter(f => f.is_locked).length;
       document.getElementById('locked-count-badge').textContent = `${lockedCount}/${(snap.features || []).length} Terkunci`;
       renderAffiliateConfig();
+      renderLiveBrewConfig();
       renderFeatures();
       renderPricing();
     }
@@ -454,7 +610,7 @@
     }
 
     function switchTab(name) {
-      ['locks', 'pricing', 'affiliate', 'audit'].forEach(t => {
+      ['locks', 'pricing', 'affiliate', 'livebrew', 'audit'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== name);
         const btn = document.getElementById(`tab-btn-${t}`);
         btn.className = t === name
@@ -497,6 +653,7 @@
               </button>
               <div class="flex items-center gap-1.5">
                 ${f.feature_key === 'AFFILIATE_PROGRAM' ? `<button onclick="switchTab('affiliate')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-roast">🤝 % &amp; Pro/Free</button>` : ''}
+                ${f.feature_key === 'LIVE_BREW_QR' ? `<button onclick="switchTab('livebrew')" class="px-2.5 py-1.5 rounded-lg text-xs font-extrabold bg-amber-100 hover:bg-amber-200 border border-amber-300 text-roast">☕ Akses Free/Pro/Bisnis</button>` : ''}
                 <button onclick="openLockModal('${f.feature_key}')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white/90 hover:bg-white border border-stone-300 text-roast">
                   ⚙️ Atur Status &amp; Pesan
                 </button>
@@ -698,6 +855,115 @@
         });
         if (res.data) applySnapshot(res.data);
         showToast(`Aturan Afiliasi (${affiliate_commission_percent}% • ${allowFreeTierAffiliates ? 'Pro & Free' : 'Khusus Pro'}) berhasil disiarkan real-time!`);
+      } catch (e) { showToast(e.message, true); }
+    }
+
+    const LB_TIER_RANK = { free: 1, pro: 2, business: 3, admin: 4 };
+    const LB_TIER_LABEL = { free: 'Free', pro: 'Pro', business: 'Bisnis', admin: 'Admin' };
+
+    function getActiveLiveBrewCfg() {
+      return currentSnapshot.live_brew_config || {
+        is_live_brew_enabled: true,
+        broadcast_min_tier: 'free',
+        table_qr_studio_min_tier: 'business',
+        allow_public_viewer_without_login: true,
+        allow_world_recipe_live_brew: true,
+        max_seats_free: 4,
+        max_seats_pro: 15,
+        max_seats_business: 100,
+        max_active_sessions_per_user: 3,
+        custom_upsell_message: '',
+      };
+    }
+
+    function renderLiveBrewConfig() {
+      const cfg = getActiveLiveBrewCfg();
+      lbBroadcastMinTier = cfg.broadcast_min_tier || 'free';
+      lbStudioMinTier = cfg.table_qr_studio_min_tier || 'business';
+      document.getElementById('lb-enabled').checked = cfg.is_live_brew_enabled !== false;
+      document.getElementById('lb-world-recipe').checked = cfg.allow_world_recipe_live_brew !== false;
+      document.getElementById('lb-public-viewer').checked = cfg.allow_public_viewer_without_login !== false;
+      document.getElementById('lb-max-free').value = Number(cfg.max_seats_free || 4);
+      document.getElementById('lb-max-pro').value = Number(cfg.max_seats_pro || 15);
+      document.getElementById('lb-max-biz').value = Number(cfg.max_seats_business || 100);
+      document.getElementById('lb-max-sessions').value = Number(cfg.max_active_sessions_per_user || 3);
+      document.getElementById('lb-upsell-msg').value = cfg.custom_upsell_message || '';
+      document.getElementById('lb-nav-badge').textContent =
+        cfg.is_live_brew_enabled === false
+          ? 'Nonaktif'
+          : `${LB_TIER_LABEL[lbBroadcastMinTier] || 'Free'} • ${LB_TIER_LABEL[lbStudioMinTier] || 'Bisnis'}`;
+      updateLiveBrewPreview();
+    }
+
+    function setLiveBrewBroadcastTier(t) {
+      lbBroadcastMinTier = t;
+      updateLiveBrewPreview();
+    }
+
+    function setLiveBrewStudioTier(t) {
+      lbStudioMinTier = t;
+      updateLiveBrewPreview();
+    }
+
+    function updateLiveBrewPreview() {
+      const enabled = document.getElementById('lb-enabled').checked;
+      const worldOk = document.getElementById('lb-world-recipe').checked;
+      ['free', 'pro', 'business', 'admin'].forEach(t => {
+        const bBtn = document.getElementById(`lb-bcast-${t}`);
+        const sBtn = document.getElementById(`lb-studio-${t}`);
+        if (bBtn) {
+          bBtn.className = lbBroadcastMinTier === t
+            ? 'p-3 rounded-xl border-2 border-roast bg-white text-left shadow-sm transition'
+            : 'p-3 rounded-xl border border-stone-300 bg-white/60 text-left opacity-75 hover:opacity-100 transition';
+          document.getElementById(`lb-bcast-chk-${t}`).textContent = lbBroadcastMinTier === t ? '● Aktif' : '○';
+        }
+        if (sBtn) {
+          sBtn.className = lbStudioMinTier === t
+            ? 'p-3 rounded-xl border-2 border-roast bg-white text-left shadow-sm transition'
+            : 'p-3 rounded-xl border border-stone-300 bg-white/60 text-left opacity-75 hover:opacity-100 transition';
+          document.getElementById(`lb-studio-chk-${t}`).textContent = lbStudioMinTier === t ? '● Aktif' : '○';
+        }
+      });
+
+      const bRank = LB_TIER_RANK[lbBroadcastMinTier] || 1;
+      const sRank = LB_TIER_RANK[lbStudioMinTier] || 3;
+      const qFree = Number(document.getElementById('lb-max-free').value || 4);
+      const qPro = Number(document.getElementById('lb-max-pro').value || 15);
+      const qBiz = Number(document.getElementById('lb-max-biz').value || 100);
+      const row = (label, rank, quotaText) => {
+        const canB = enabled && rank >= bRank;
+        const canS = enabled && rank >= sRank;
+        return `<div>• <strong>${label}</strong>: Siaran Live ${canB ? '✅' : '🔒'} • Studio Meja &amp; KDS ${canS ? `✅ (${quotaText})` : '🔒'}</div>`;
+      };
+      document.getElementById('lb-live-matrix').innerHTML = `
+        <div class="font-extrabold text-roast">📊 Matriks Akses Live Brew (${enabled ? (worldOk ? 'Aktif + World Recipe' : 'Aktif') : 'Nonaktif Kecuali Admin'}):</div>
+        ${row('Free / Trial', 1, qFree + ' meja')}
+        ${row('Pro', 2, qPro + ' meja')}
+        ${row('Business', 3, qBiz + ' meja')}
+        <div>• <strong>Admin</strong>: Full Akses &amp; QA Bypass ✅</div>
+      `;
+    }
+
+    async function saveLiveBrewConfig() {
+      const payload = {
+        is_live_brew_enabled: document.getElementById('lb-enabled').checked,
+        broadcast_min_tier: lbBroadcastMinTier,
+        table_qr_studio_min_tier: lbStudioMinTier,
+        allow_public_viewer_without_login: document.getElementById('lb-public-viewer').checked,
+        allow_world_recipe_live_brew: document.getElementById('lb-world-recipe').checked,
+        max_seats_free: Math.max(1, Math.min(500, Number(document.getElementById('lb-max-free').value || 4))),
+        max_seats_pro: Math.max(1, Math.min(500, Number(document.getElementById('lb-max-pro').value || 15))),
+        max_seats_business: Math.max(1, Math.min(500, Number(document.getElementById('lb-max-biz').value || 100))),
+        max_active_sessions_per_user: Math.max(1, Math.min(50, Number(document.getElementById('lb-max-sessions').value || 3))),
+        custom_upsell_message: document.getElementById('lb-upsell-msg').value.trim(),
+      };
+      try {
+        const res = await apiFetch('/api/v1/admin/control/live-brew', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        if (res.data) applySnapshot(res.data);
+        showToast(`Aturan Live Brew (Siaran: ${LB_TIER_LABEL[lbBroadcastMinTier]} • Meja: ${LB_TIER_LABEL[lbStudioMinTier]}) disiarkan real-time!`);
       } catch (e) { showToast(e.message, true); }
     }
 

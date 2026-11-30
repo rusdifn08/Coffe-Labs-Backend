@@ -11,6 +11,7 @@ pub mod chat_schema;
 pub mod cloud_assets_schema;
 pub mod communities_schema;
 pub mod core_schema;
+pub mod live_brew_access_schema;
 pub mod live_brew_schema;
 pub mod live_brew_orders_schema;
 pub mod marketplace_schema;
@@ -57,6 +58,7 @@ pub async fn run_migrations(pool: &PgPool) -> AppResult<()> {
     exec_batch(pool, "qris_billing_schema", qris_billing_schema::statements()).await;
     exec_batch(pool, "affiliate_schema", affiliate_schema::statements()).await;
     exec_batch(pool, "admin_control_schema", admin_control_schema::statements()).await;
+    exec_batch(pool, "live_brew_access_schema", live_brew_access_schema::statements()).await;
     exec_batch(pool, "user_cloud_state_schema", user_cloud_state_schema::statements()).await;
     exec_batch(pool, "auth_email_reset_schema", auth_email_reset_schema::statements()).await;
     exec_batch(pool, "app_version_gatekeeper_schema", app_version_gatekeeper_schema::statements()).await;

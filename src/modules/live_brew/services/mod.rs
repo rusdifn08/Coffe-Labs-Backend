@@ -1,3 +1,4 @@
+pub mod live_brew_access_guard;
 pub mod live_telemetry_hub;
 pub mod mirror_state_hub;
 pub mod mirror_state_machine;

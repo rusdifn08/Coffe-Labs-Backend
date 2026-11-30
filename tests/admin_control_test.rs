@@ -121,6 +121,8 @@ async fn web_control_panel_and_snapshot_etag_work() {
     assert!(html.contains("Real-Time Admin Control Panel"));
     assert!(html.contains("Kontrol Afiliasi"));
     assert!(html.contains("/api/v1/admin/control/affiliate"));
+    assert!(html.contains("Kontrol Live Brew"));
+    assert!(html.contains("/api/v1/admin/control/live-brew"));
 
     let snap_res = app
         .clone()
@@ -163,6 +165,7 @@ async fn feature_gate_middleware_blocks_non_admin_with_423_and_allows_admin_qa_b
             }],
             plans: vec![],
             affiliate_config: Default::default(),
+            live_brew_config: Default::default(),
             updated_at: Utc::now(),
         });
 
@@ -245,6 +248,7 @@ async fn snapshot_store_enforces_monotonic_version_and_supports_all_lock_statuse
         features: vec![],
         plans: vec![],
         affiliate_config: Default::default(),
+        live_brew_config: Default::default(),
         updated_at: Utc::now(),
     });
     assert_eq!(store.load_snapshot().config_version, 5);
@@ -258,6 +262,7 @@ async fn snapshot_store_enforces_monotonic_version_and_supports_all_lock_statuse
         features: vec![],
         plans: vec![],
         affiliate_config: Default::default(),
+        live_brew_config: Default::default(),
         updated_at: Utc::now(),
     });
     assert_eq!(store.load_snapshot().config_version, 5);
@@ -268,4 +273,38 @@ async fn snapshot_store_enforces_monotonic_version_and_supports_all_lock_statuse
     assert!(is_tier_eligible_for_affiliate("pro", "user", false));
     assert!(is_tier_eligible_for_affiliate("trial", "user", true));
     assert!(is_tier_eligible_for_affiliate("free", "user", true));
+}
+
+#[test]
+fn live_brew_access_config_enforces_free_pro_business_admin_tiers_and_quotas() {
+    use coffe_labs_backend::modules::admin_control::live_brew_dto::{
+        normalize_live_brew_tier, required_tier_display, LiveBrewAccessConfigDto,
+    };
+
+    assert_eq!(normalize_live_brew_tier("trial"), Some("free"));
+    assert_eq!(normalize_live_brew_tier("bisnis"), Some("business"));
+    assert_eq!(required_tier_display("business"), "Business");
+
+    let mut cfg = LiveBrewAccessConfigDto::default();
+    assert!(cfg.can_access_broadcast("user", "trial"));
+    assert!(!cfg.can_access_table_studio("user", "trial"));
+    assert!(!cfg.can_access_table_studio("user", "pro"));
+    assert!(cfg.can_access_table_studio("user", "business"));
+    assert!(cfg.can_access_table_studio("admin", "trial"));
+
+    // Admin switches broadcast to Pro-only & Studio Meja to Pro
+    cfg.broadcast_min_tier = "pro".into();
+    cfg.table_qr_studio_min_tier = "pro".into();
+    assert!(!cfg.can_access_broadcast("user", "trial"));
+    assert!(cfg.can_access_broadcast("user", "pro"));
+    assert!(cfg.can_access_table_studio("user", "pro"));
+    assert_eq!(cfg.max_seats_for("user", "trial"), 4);
+    assert_eq!(cfg.max_seats_for("user", "pro"), 15);
+    assert_eq!(cfg.max_seats_for("user", "business"), 100);
+    assert_eq!(cfg.max_seats_for("admin", "trial"), 500);
+
+    // Admin switches Live Brew globally off -> only Admin retains access
+    cfg.is_live_brew_enabled = false;
+    assert!(!cfg.can_access_broadcast("user", "business"));
+    assert!(cfg.can_access_broadcast("admin", "trial"));
 }

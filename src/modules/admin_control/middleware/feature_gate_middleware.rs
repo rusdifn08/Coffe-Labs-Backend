@@ -111,6 +111,14 @@ fn default_lock_message(status: &str) -> String {
     }
 }
 
+fn is_public_livebrew_viewer_path(feature_key: &str, path: &str, allow_public: bool) -> bool {
+    feature_key == "LIVE_BREW_QR"
+        && allow_public
+        && (path.starts_with("/api/v1/livebrew/ntp")
+            || path.starts_with("/api/v1/livebrew/resolve/")
+            || path.starts_with("/api/v1/livebrew/v2/stream/"))
+}
+
 /// Layer 3 Enforcement (~15ns lock-free RAM lookup via `ArcSwap`, 0 DB query):
 /// Mengembalikan `HTTP 423 Locked` untuk non-Admin bila endpoint termasuk fitur terkunci,
 /// sembari memberi jalur QA Bypass untuk Admin ketika `allow_admin_bypass == true`.
@@ -126,6 +134,13 @@ pub async fn feature_gate_middleware(
 
     let snapshot = state.admin_control.load_snapshot();
     if let Some(locked) = find_matching_locked_feature(&snapshot.features, path) {
+        if is_public_livebrew_viewer_path(
+            &locked.feature_key,
+            path,
+            snapshot.live_brew_config.allow_public_viewer_without_login,
+        ) {
+            return next.run(req).await;
+        }
         if locked.allow_admin_bypass && is_valid_admin_request(&req, &state.jwt) {
             return next.run(req).await;
         }

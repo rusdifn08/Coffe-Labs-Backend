@@ -66,3 +66,17 @@ pub struct AffiliateControlRow {
     pub allow_free_tier_affiliates: bool,
     pub min_withdrawal_idr: i64,
 }
+
+#[derive(Debug, Clone, FromRow)]
+pub struct LiveBrewAccessConfigRow {
+    pub is_live_brew_enabled: bool,
+    pub broadcast_min_tier: String,
+    pub table_qr_studio_min_tier: String,
+    pub allow_public_viewer_without_login: bool,
+    pub allow_world_recipe_live_brew: bool,
+    pub max_seats_free: i32,
+    pub max_seats_pro: i32,
+    pub max_seats_business: i32,
+    pub max_active_sessions_per_user: i32,
+    pub custom_upsell_message: String,
+}
