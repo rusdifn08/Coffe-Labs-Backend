@@ -40,6 +40,22 @@ pub struct MarketplaceProductRow {
     pub is_active: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[sqlx(default)]
+    pub seller_store_id: Option<Uuid>,
+    #[sqlx(default)]
+    pub store_slug: Option<String>,
+    #[sqlx(default)]
+    pub store_logo_url: Option<String>,
+    #[sqlx(default)]
+    pub primary_image_blurhash: Option<String>,
+    #[sqlx(default)]
+    pub min_price_idr: Option<i64>,
+    #[sqlx(default)]
+    pub max_price_idr: Option<i64>,
+    #[sqlx(default)]
+    pub is_preorder_fresh_roast: bool,
+    #[sqlx(default)]
+    pub preorder_days: i16,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow, ToSchema)]

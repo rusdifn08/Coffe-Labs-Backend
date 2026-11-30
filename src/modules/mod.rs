@@ -26,6 +26,7 @@ pub mod recommendation;
 pub mod review_studio;
 pub mod roasteries;
 pub mod routing;
+pub mod seller_store;
 pub mod social;
 pub mod social_feed;
 pub mod social_graph;

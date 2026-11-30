@@ -17,7 +17,7 @@ use crate::{
         chat, cloud_assets, communities,
         gamification, live_brew, marketplace, media, monitoring, notifications, platform,
         qris_billing, radar, rbac,
-        recipes, recommendation, review_studio, roasteries, routing, social, social_feed, social_graph, telemetry, users,
+        recipes, recommendation, review_studio, roasteries, routing, seller_store, social, social_feed, social_graph, telemetry, users,
         vision_dataset, waiter_call,
     },
 };
@@ -55,6 +55,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(beans::routes::router())
         .merge(beans_radar::routes::router())
         .merge(marketplace::routes::router())
+        .merge(seller_store::routes::router())
         .merge(media::routes::router())
         .merge(gamification::routes::router())
         .merge(business_pos::routes::router())
