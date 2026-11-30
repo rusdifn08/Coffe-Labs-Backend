@@ -243,6 +243,15 @@ pub async fn complete_session(
     .execute(&mut *tx)
     .await?;
 
+    if let Ok(creator_recipe_uuid) = Uuid::parse_str(recipe_id.trim()) {
+        let _ = crate::modules::creator_recipes::repositories::creator_recipe_social_repo::award_creator_brew_completion_in_tx(
+            &mut tx,
+            creator_recipe_uuid,
+            user_id,
+        )
+        .await;
+    }
+
     tx.commit().await?;
     Ok(GamificationRewardDeltaDto {
         source_kind: "VERIFIED_BREW".into(),

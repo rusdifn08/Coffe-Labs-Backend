@@ -16,7 +16,7 @@ use crate::{
         admin_control, affiliate, auth, barista_toolkit, bean_scanner, beans, beans_radar, brew_logs, brew_methods_audit, business_pos, business_radar,
         chat, cloud_assets, communities,
         gamification, live_brew, marketplace, media, monitoring, notifications, platform,
-        qris_billing, radar, rbac,
+        creator_recipes, pro_studio, qris_billing, radar, rbac,
         recipes, recommendation, review_studio, roasteries, routing, seller_store, social, social_feed, social_graph, telemetry, users,
         vision_dataset, waiter_call,
     },
@@ -72,6 +72,8 @@ pub fn build_app(state: AppState) -> Router {
         .merge(routing::routes::router())
         .merge(review_studio::routes::router())
         .merge(waiter_call::routes::router())
+        .merge(pro_studio::routes::router())
+        .merge(creator_recipes::routes::router())
         .merge(cloud_assets::routes::router())
         .merge(admin_control::routes::router())
         .layer(axum_mw::from_fn_with_state(
