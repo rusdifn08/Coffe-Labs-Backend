@@ -18,7 +18,7 @@ use crate::{
         gamification, live_brew, marketplace, media, monitoring, notifications, platform,
         qris_billing, radar, rbac,
         recipes, recommendation, review_studio, roasteries, routing, social, social_feed, social_graph, telemetry, users,
-        vision_dataset,
+        vision_dataset, waiter_call,
     },
 };
 
@@ -69,6 +69,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(radar::routes::router())
         .merge(routing::routes::router())
         .merge(review_studio::routes::router())
+        .merge(waiter_call::routes::router())
         .merge(cloud_assets::routes::router())
         .merge(admin_control::routes::router())
         .layer(axum_mw::from_fn_with_state(

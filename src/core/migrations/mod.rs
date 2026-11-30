@@ -24,6 +24,7 @@ pub mod roasteries_schema;
 pub mod social_graph_schema;
 pub mod transfer_learning_schema;
 pub mod user_cloud_state_schema;
+pub mod waiter_call_schema;
 
 use sqlx::PgPool;
 use tracing::warn;
@@ -61,6 +62,7 @@ pub async fn run_migrations(pool: &PgPool) -> AppResult<()> {
     exec_batch(pool, "admin_control_schema", admin_control_schema::statements()).await;
     exec_batch(pool, "live_brew_access_schema", live_brew_access_schema::statements()).await;
     exec_batch(pool, "review_studio_schema", review_studio_schema::statements()).await;
+    exec_batch(pool, "waiter_call_schema", waiter_call_schema::statements()).await;
     exec_batch(pool, "user_cloud_state_schema", user_cloud_state_schema::statements()).await;
     exec_batch(pool, "auth_email_reset_schema", auth_email_reset_schema::statements()).await;
     exec_batch(pool, "app_version_gatekeeper_schema", app_version_gatekeeper_schema::statements()).await;

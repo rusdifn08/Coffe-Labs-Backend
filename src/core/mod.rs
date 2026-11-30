@@ -47,6 +47,7 @@ use crate::{
         live_brew::services::live_telemetry_hub::LiveTelemetryHub,
         notifications::services::producer_service::NotificationProducerService,
         platform::models::AppVersionConfig,
+        waiter_call::services::realtime_bell_hub::RealtimeBellHub,
         recommendation::{
             taste_profiler_service::TasteProfilerService, trending_worker::spawn_trending_worker,
         },
@@ -85,6 +86,7 @@ pub struct AppState {
     pub taste_profiler: Arc<TasteProfilerService>,
     pub monitoring: Arc<MonitoringEngine>,
     pub live_brew_hub: Arc<LiveTelemetryHub>,
+    pub waiter_bell_hub: Arc<RealtimeBellHub>,
     pub admin_control: Arc<RuntimeSnapshotStore>,
 }
 

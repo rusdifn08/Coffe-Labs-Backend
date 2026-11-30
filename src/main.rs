@@ -153,6 +153,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             redis.active_pool(),
         ),
     );
+    let waiter_bell_hub = Arc::new(
+        crate::modules::waiter_call::services::realtime_bell_hub::RealtimeBellHub::new(
+            redis.active_pool(),
+        ),
+    );
     let admin_control = crate::modules::admin_control::RuntimeSnapshotStore::init_and_spawn(
         &pool,
         redis.active_pool(),
@@ -194,6 +199,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         taste_profiler,
         monitoring,
         live_brew_hub,
+        waiter_bell_hub,
         admin_control,
     };
 
@@ -211,6 +217,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         state.clone(),
     );
     crate::modules::qris_billing::services::email_imap_watcher_worker::spawn_email_imap_watcher(
+        state.clone(),
+    );
+    crate::modules::waiter_call::services::escalation_watchdog_worker::spawn_escalation_watchdog(
         state.clone(),
     );
     let router = app::build_app(state);
