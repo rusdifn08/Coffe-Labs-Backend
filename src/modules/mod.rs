@@ -23,6 +23,7 @@ pub mod radar;
 pub mod rbac;
 pub mod recipes;
 pub mod recommendation;
+pub mod review_studio;
 pub mod roasteries;
 pub mod routing;
 pub mod social;
