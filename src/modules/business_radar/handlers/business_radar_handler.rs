@@ -66,3 +66,42 @@ pub async fn sign_media(
     )?;
     Ok(ApiResponse::ok("Signature upload media radar siap.", sig))
 }
+
+/// Admin audit: all places that currently have Business Priority switched on,
+/// including whether each is effectively eligible (subscription still valid).
+pub async fn admin_list_priority_places(
+    State(state): State<AppState>,
+    crate::core::extractors::AdminUser(_claims): crate::core::extractors::AdminUser,
+) -> crate::core::error::AppResult<Json<ApiResponse<serde_json::Value>>> {
+    let rows =
+        crate::modules::beans_radar::repositories::radar_place_repo::list_all_priority_places(
+            &state.pool,
+        )
+        .await?;
+    let now = chrono::Utc::now().timestamp();
+    let items: Vec<serde_json::Value> = rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "id": r.id,
+                "name": r.name,
+                "category": r.category,
+                "city": r.city_kabupaten,
+                "latitude": r.latitude,
+                "longitude": r.longitude,
+                "owner_business_user_id": r.owner_business_user_id,
+                "badge_label": r.priority_badge_label,
+                "boost_radius_km": r.priority_boost_radius_km,
+                "cafe_radar": r.enable_cafe_radar_priority,
+                "beans_radar": r.enable_beans_radar_priority,
+                "subscription_valid_until_epoch": r.subscription_valid_until_epoch,
+                "effectively_active": r.is_business_priority && now <= r.subscription_valid_until_epoch,
+            })
+        })
+        .collect();
+    let total = items.len();
+    Ok(ApiResponse::ok(
+        "Daftar prioritas Cafe & Beans Radar aktif.",
+        serde_json::json!({ "total": total, "items": items }),
+    ))
+}

@@ -28,6 +28,10 @@ pub fn router() -> Router<AppState> {
             post(business_radar_handler::sign_media),
         )
         .route(
+            "/api/v1/business-radar/admin/priority-places",
+            get(business_radar_handler::admin_list_priority_places),
+        )
+        .route(
             "/api/v1/business-radar/track-event",
             post(radar_analytics_handler::track_event),
         )

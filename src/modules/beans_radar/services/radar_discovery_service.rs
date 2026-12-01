@@ -58,7 +58,7 @@ pub async fn query_nearby(
         candidates = state.caches.beans_radar_rtree.knn_nearest(lat, lng, &filter, limit);
     }
 
-    let (rows, cache_tier) = if !candidates.is_empty() {
+    let (mut rows, cache_tier) = if !candidates.is_empty() {
         let ids: Vec<Uuid> = candidates.iter().map(|c| c.place_id).collect();
         H3CacheService::hydrate_ordered_places(
             &state.caches.radar_place_l1,
@@ -80,6 +80,21 @@ pub async fn query_nearby(
     } else {
         (Vec::new(), "L1_RTREE_EMPTY_RADIUS")
     };
+
+    // Always merge fresh priority listings straight from the DB so activation
+    // is reflected on the first query (independent of R*-tree/cache freshness).
+    if let Ok(priority_rows) =
+        radar_place_repo::query_active_priority_nearby(&state.pool, lat, lng, radius_km * 1000.0, 48)
+            .await
+    {
+        for p in priority_rows {
+            if let Some(pos) = rows.iter().position(|r| r.id == p.id) {
+                rows[pos] = p;
+            } else {
+                rows.push(p);
+            }
+        }
+    }
 
     let filtered = filter_post_hydrated(
         rows,

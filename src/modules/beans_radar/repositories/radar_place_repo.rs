@@ -111,6 +111,56 @@ pub async fn query_postgis_nearby_fallback(
     Ok(rows)
 }
 
+const HAVERSINE_M_EXPR: &str = r#"
+    (6371000.0 * 2.0 * ASIN(SQRT(LEAST(1.0,
+        POWER(SIN(RADIANS(p.latitude - $1) / 2.0), 2)
+        + COS(RADIANS($1)) * COS(RADIANS(p.latitude))
+          * POWER(SIN(RADIANS(p.longitude - $2) / 2.0), 2)))))
+"#;
+
+/// Direct-from-DB lookup of ACTIVE business-priority places around a point.
+/// Bypasses the in-memory R*-tree / caches so a freshly saved priority listing
+/// is always visible on the very first query.
+pub async fn query_active_priority_nearby(
+    pool: &PgPool,
+    lat: f64,
+    lng: f64,
+    radius_meters: f64,
+    limit: i64,
+) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
+    let query_str = format!(
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE
+             AND p.is_business_priority = TRUE
+             AND {HAVERSINE_M_EXPR} <= LEAST($3::float8, p.priority_boost_radius_km::float8 * 1000.0)
+           ORDER BY {HAVERSINE_M_EXPR} ASC
+           LIMIT $4"#
+    );
+    let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
+        .bind(lat).bind(lng).bind(radius_meters).bind(limit)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows)
+}
+
+/// Admin audit: every place that has priority switched on (any owner).
+pub async fn list_all_priority_places(pool: &PgPool) -> AppResult<Vec<CoffeeRadarPlaceRow>> {
+    let query_str = format!(
+        r#"SELECT {PLACE_SELECT_COLS}, {SUB_VALID_EPOCH_EXPR}
+           FROM coffee_radar_places p
+           LEFT JOIN users u ON u.id = p.owner_business_user_id
+           WHERE p.is_active = TRUE AND p.is_business_priority = TRUE
+           ORDER BY p.updated_at DESC
+           LIMIT 500"#
+    );
+    let rows = sqlx::query_as::<_, CoffeeRadarPlaceRow>(&query_str)
+        .fetch_all(pool)
+        .await?;
+    Ok(rows)
+}
+
 pub async fn search_places_trgm(
     pool: &PgPool,
     query: &str,

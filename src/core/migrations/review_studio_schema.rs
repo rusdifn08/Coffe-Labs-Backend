@@ -62,7 +62,7 @@ pub fn statements() -> &'static [&'static str] {
         r#"INSERT INTO toolkit_feature_controls
             (feature_key, display_name, group_section, route_prefix, api_path_prefixes, display_order)
         VALUES
-            ('GOOGLE_REVIEW_STUDIO', 'Stiker QR Google Review', 'BISNIS_KAFE', '/toolkit/google-review-studio', '["/api/v1/review-studio"]'::jsonb, 14)
+            ('GOOGLE_REVIEW_STUDIO', 'QR Google Review', 'BISNIS_KAFE', '/toolkit/google-review-studio', '["/api/v1/review-studio"]'::jsonb, 14)
         ON CONFLICT (feature_key) DO NOTHING"#,
     ]
 }
