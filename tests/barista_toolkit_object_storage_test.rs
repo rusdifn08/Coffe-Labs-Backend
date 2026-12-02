@@ -1,5 +1,6 @@
+use axum::http::HeaderMap;
 use coffe_labs_backend::modules::barista_toolkit::services::object_storage_stream::{
-    mime_for_key, parse_byte_range, validate_object_key,
+    mime_for_key, parse_byte_range, stream_object_file, validate_object_key,
 };
 
 #[test]
@@ -9,6 +10,30 @@ fn test_object_storage_mime_types_for_hls_and_mp4() {
     assert_eq!(mime_for_key("coffeelabs/lms/bab1/sub_1_1_bcc.mp4"), "video/mp4");
     assert_eq!(mime_for_key("coffeelabs/lms/bab1/sub_1_1_bcc.vtt"), "text/vtt; charset=utf-8");
     assert_eq!(mime_for_key("coffeelabs/lms/bab1/sub_1_1_bcc_poster.png"), "image/png");
+    assert_eq!(mime_for_key("coffeelabs/roasteries/tanamera_coffee.webp"), "image/webp");
+    assert_eq!(mime_for_key("coffeelabs/beans/fugol_coffee_pegasing_red_apple.webp"), "image/webp");
+}
+
+#[tokio::test]
+async fn test_object_storage_streams_roastery_logo_and_bean_bag_webp() {
+    let headers = HeaderMap::new();
+    let logo_resp = stream_object_file(&headers, "coffeelabs/roasteries/tanamera_coffee.webp")
+        .await
+        .expect("roastery logo webp exists and streams");
+    assert_eq!(logo_resp.status(), axum::http::StatusCode::OK);
+    assert_eq!(
+        logo_resp.headers().get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
+        Some("image/webp")
+    );
+
+    let bag_resp = stream_object_file(&headers, "coffeelabs/beans/fugol_coffee_pegasing_red_apple.webp")
+        .await
+        .expect("coffee bag webp exists and streams");
+    assert_eq!(bag_resp.status(), axum::http::StatusCode::OK);
+    assert_eq!(
+        bag_resp.headers().get(axum::http::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
+        Some("image/webp")
+    );
 }
 
 #[test]

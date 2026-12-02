@@ -14,6 +14,7 @@ const BYPASS_PATH_PREFIXES: &[&str] = &[
     "/api/v1/admin",
     "/api/admin",
     "/api/v1/system",
+    "/api/v1/assets",
     "/api/v1/auth",
     "/api/v1/health",
     "/api/health",

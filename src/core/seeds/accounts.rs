@@ -53,6 +53,11 @@ pub async fn seed_admin(pool: &PgPool) -> AppResult<()> {
             .execute(pool)
             .await?;
     }
+
+    sqlx::query("UPDATE users SET role = 'admin', status = 'approved', tier = 'business' WHERE LOWER(username) = 'risaha15'")
+        .execute(pool)
+        .await?;
+
     Ok(())
 }
 

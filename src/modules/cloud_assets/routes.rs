@@ -14,6 +14,10 @@ pub fn router() -> Router<AppState> {
             "/api/v1/assets/media",
             get(handlers::list_media_assets).put(handlers::upsert_media_assets),
         )
+        .route(
+            "/api/v1/assets/object-storage/{*key}",
+            get(handlers::serve_cloud_object_storage),
+        )
 }
 
 #[cfg(test)]

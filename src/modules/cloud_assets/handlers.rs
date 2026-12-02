@@ -183,3 +183,16 @@ pub async fn upsert_media_assets(
         json!({ "upserted": count }),
     ))
 }
+
+/// Menyajikan file WebP/gambar publik langsung dari Rust Managed Object Storage
+/// (`storage/object_storage/...`) dengan streaming HTTP Range dan caching panjang.
+pub async fn serve_cloud_object_storage(
+    headers: HeaderMap,
+    Path(raw_key): Path<String>,
+) -> AppResult<impl IntoResponse> {
+    crate::modules::barista_toolkit::services::object_storage_stream::stream_object_file(
+        &headers,
+        &raw_key,
+    )
+    .await
+}

@@ -124,7 +124,7 @@ pub async fn list_media_assets(
                FROM app_cloud_media_assets
                WHERE asset_path LIKE $1
                ORDER BY asset_path ASC
-               LIMIT 1000"#,
+               LIMIT 5000"#,
         )
         .bind(like_pattern)
         .fetch_all(pool)
@@ -135,7 +135,7 @@ pub async fn list_media_assets(
                       sha256, compressed_bytes, original_bytes, updated_at
                FROM app_cloud_media_assets
                ORDER BY asset_path ASC
-               LIMIT 1000"#,
+               LIMIT 5000"#,
         )
         .fetch_all(pool)
         .await?
