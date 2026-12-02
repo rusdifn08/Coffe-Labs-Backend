@@ -124,8 +124,10 @@ pub async fn cancel_by_guest(
     state: &AppState,
     call_id: Uuid,
     token: &str,
+    raw_ip: &str,
 ) -> Result<(), WaiterCallError> {
-    let row = waiter_call_repo::cancel_by_guest(&state.pool, call_id, token.trim())
+    let ip_hash = anti_prank_guard::hash_ip(raw_ip);
+    let row = waiter_call_repo::cancel_by_guest(&state.pool, call_id, token.trim(), &ip_hash)
         .await?
         .ok_or(WaiterCallError::InvalidToken)?;
 

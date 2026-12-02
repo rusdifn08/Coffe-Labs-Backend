@@ -88,9 +88,11 @@ pub async fn ring_public_waiter(
 pub async fn cancel_public_call(
     State(state): State<AppState>,
     Path(call_id): Path<Uuid>,
+    headers: HeaderMap,
     Json(req): Json<PublicCancelRequest>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, WaiterCallError> {
-    waiter_dispatch_service::cancel_by_guest(&state, call_id, &req.guest_session_token).await?;
+    let raw_ip = extract_client_ip(&headers);
+    waiter_dispatch_service::cancel_by_guest(&state, call_id, &req.guest_session_token, &raw_ip).await?;
     Ok(ApiResponse::ok(
         "Panggilan waiters berhasil dibatalkan.",
         serde_json::json!({ "call_id": call_id, "cancelled": true }),

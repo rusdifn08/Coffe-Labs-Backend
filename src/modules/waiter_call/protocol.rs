@@ -47,6 +47,8 @@ pub enum WaiterClientCommand {
         call_id: Uuid,
         #[serde(default)]
         quick_reply_message: Option<String>,
+        #[serde(default)]
+        staff_name: Option<String>,
     },
     Resolve {
         call_id: Uuid,
@@ -82,4 +84,54 @@ pub enum GuestSseEvent {
     Expired {
         call_id: Uuid,
     },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ack_command_deserializes_with_and_without_staff_name() {
+        let id = Uuid::now_v7();
+        let without_staff = serde_json::json!({
+            "type": "ACK",
+            "call_id": id,
+            "quick_reply_message": "Baik, Ditunggu!"
+        })
+        .to_string();
+        let parsed_a: WaiterClientCommand = serde_json::from_str(&without_staff).unwrap();
+        match parsed_a {
+            WaiterClientCommand::Ack {
+                call_id,
+                quick_reply_message,
+                staff_name,
+            } => {
+                assert_eq!(call_id, id);
+                assert_eq!(quick_reply_message.as_deref(), Some("Baik, Ditunggu!"));
+                assert_eq!(staff_name, None);
+            }
+            _ => panic!("expected Ack command"),
+        }
+
+        let with_staff = serde_json::json!({
+            "type": "ACK",
+            "call_id": id,
+            "quick_reply_message": "Segera datang",
+            "staff_name": "Admin Rusdi"
+        })
+        .to_string();
+        let parsed_b: WaiterClientCommand = serde_json::from_str(&with_staff).unwrap();
+        match parsed_b {
+            WaiterClientCommand::Ack {
+                call_id,
+                quick_reply_message,
+                staff_name,
+            } => {
+                assert_eq!(call_id, id);
+                assert_eq!(quick_reply_message.as_deref(), Some("Segera datang"));
+                assert_eq!(staff_name.as_deref(), Some("Admin Rusdi"));
+            }
+            _ => panic!("expected Ack command"),
+        }
+    }
 }

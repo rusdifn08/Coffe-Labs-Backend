@@ -128,17 +128,23 @@ pub async fn cancel_by_guest(
     pool: &PgPool,
     call_id: Uuid,
     guest_session_token: &str,
+    guest_ip_hash: &str,
 ) -> Result<Option<TableWaiterCallRow>, WaiterCallError> {
     let sql = format!(
         "UPDATE table_waiter_calls
          SET status = 'CANCELLED_BY_GUEST'::waiter_call_status, updated_at = NOW()
-         WHERE id = $1 AND guest_session_token = $2
+         WHERE id = $1
            AND status IN ('RINGING', 'ESCALATED_URGENT', 'ACKNOWLEDGED')
+           AND (
+             (NULLIF($2, '') IS NOT NULL AND guest_session_token = $2)
+             OR (NULLIF($3, '') IS NOT NULL AND guest_ip_hash = $3)
+           )
          RETURNING {SELECT_CALL_COLS}"
     );
     Ok(sqlx::query_as::<_, TableWaiterCallRow>(&sql)
         .bind(call_id)
         .bind(guest_session_token)
+        .bind(guest_ip_hash)
         .fetch_optional(pool)
         .await?)
 }

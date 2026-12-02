@@ -62,36 +62,73 @@ pub async fn ring_table(
     }
     anti_prank_guard::check_geofence(&settings, req.guest_lat, req.guest_lng)?;
 
+    let mut replaced_acknowledged = false;
     if let Some(existing) = waiter_call_repo::find_active_call_for_seat(&state.pool, target.seat_id).await? {
-        let updated = if existing.status == "RINGING" || existing.status == "ESCALATED_URGENT" {
-            waiter_call_repo::bump_ring_count(&state.pool, existing.id).await?
-        } else {
-            existing
-        };
-        if updated.status == "RINGING" || updated.status == "ESCALATED_URGENT" {
+        if existing.status == "RINGING" || existing.status == "ESCALATED_URGENT" {
+            let updated = waiter_call_repo::bump_ring_count(&state.pool, existing.id).await?;
+            let is_urgent = updated.status == "ESCALATED_URGENT";
             state.waiter_bell_hub.broadcast_store(
                 updated.store_id,
                 Arc::new(WaiterWsFrame::IncomingTableCall {
                     call: WaiterCallItemDto::from_row(&updated),
                 }),
             );
+            tokio::spawn(waiter_fcm_service::dispatch_ring_push(
+                state.clone(),
+                target.owner_user_id,
+                updated.clone(),
+                settings.clone(),
+                is_urgent,
+            ));
+            let call_dto = WaiterCallPublicDto::from_row(&updated);
+            return Ok(PublicRingResponse {
+                sse_stream_url: format!("/api/v1/waiter-call/public/stream/{}", call_dto.id),
+                guest_session_token: updated.guest_session_token,
+                call: call_dto,
+                is_existing_call: true,
+            });
+        } else if existing.status == "ACKNOWLEDGED" {
+            // Tutup panggilan sebelumnya yang sudah direspons agar panggilan baru bisa berbunyi normal.
+            if let Ok(Some(resolved_row)) =
+                waiter_call_repo::resolve_call(&state.pool, existing.id, existing.store_id).await
+            {
+                let resolved_at = resolved_row.resolved_at.unwrap_or_else(Utc::now);
+                state.waiter_bell_hub.broadcast_store(
+                    resolved_row.store_id,
+                    Arc::new(WaiterWsFrame::CallResolved {
+                        call_id: resolved_row.id,
+                        resolved_at,
+                    }),
+                );
+                state.waiter_bell_hub.broadcast_guest(
+                    resolved_row.id,
+                    Arc::new(GuestSseEvent::Resolved {
+                        call_id: resolved_row.id,
+                        resolved_at,
+                    }),
+                );
+                replaced_acknowledged = true;
+            }
+        } else {
+            let call_dto = WaiterCallPublicDto::from_row(&existing);
+            return Ok(PublicRingResponse {
+                sse_stream_url: format!("/api/v1/waiter-call/public/stream/{}", call_dto.id),
+                guest_session_token: existing.guest_session_token,
+                call: call_dto,
+                is_existing_call: true,
+            });
         }
-        let call_dto = WaiterCallPublicDto::from_row(&updated);
-        return Ok(PublicRingResponse {
-            sse_stream_url: format!("/api/v1/waiter-call/public/stream/{}", call_dto.id),
-            guest_session_token: updated.guest_session_token,
-            call: call_dto,
-            is_existing_call: true,
-        });
     }
 
-    anti_prank_guard::check_cooldown(
-        &state.pool,
-        state.redis.active_pool().as_ref(),
-        target.seat_id,
-        settings.cooldown_after_resolve_sec,
-    )
-    .await?;
+    if !replaced_acknowledged {
+        anti_prank_guard::check_cooldown(
+            &state.pool,
+            state.redis.active_pool().as_ref(),
+            target.seat_id,
+            settings.cooldown_after_resolve_sec,
+        )
+        .await?;
+    }
 
     let call_id = Uuid::now_v7();
     let token = req

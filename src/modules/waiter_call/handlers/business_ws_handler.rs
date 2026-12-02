@@ -81,8 +81,26 @@ async fn handle_waiter_ws(
                                         if socket.send(Message::Text(j.into())).await.is_err() { break; }
                                     }
                                 }
-                                WaiterClientCommand::Ack { call_id, quick_reply_message } => {
-                                    let _ = waiter_dispatch_service::acknowledge_call(&state, store_id, call_id, claims.sub, staff.clone(), quick_reply_message).await;
+                                WaiterClientCommand::Ack {
+                                    call_id,
+                                    quick_reply_message,
+                                    staff_name,
+                                } => {
+                                    let effective_staff = staff_name
+                                        .as_deref()
+                                        .map(str::trim)
+                                        .filter(|s| !s.is_empty())
+                                        .map(|s| s.chars().take(80).collect::<String>())
+                                        .unwrap_or_else(|| staff.clone());
+                                    let _ = waiter_dispatch_service::acknowledge_call(
+                                        &state,
+                                        store_id,
+                                        call_id,
+                                        claims.sub,
+                                        effective_staff,
+                                        quick_reply_message,
+                                    )
+                                    .await;
                                 }
                                 WaiterClientCommand::Resolve { call_id } => {
                                     let _ = waiter_dispatch_service::resolve_call(&state, store_id, call_id).await;
@@ -95,10 +113,14 @@ async fn handle_waiter_ws(
                 }
             }
             ev = sub.recv() => {
-                if let Ok(frame) = ev {
-                    if let Ok(json) = serde_json::to_string(frame.as_ref()) {
-                        if socket.send(Message::Text(json.into())).await.is_err() { break; }
+                match ev {
+                    Ok(frame) => {
+                        if let Ok(json) = serde_json::to_string(frame.as_ref()) {
+                            if socket.send(Message::Text(json.into())).await.is_err() { break; }
+                        }
                     }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
         }
