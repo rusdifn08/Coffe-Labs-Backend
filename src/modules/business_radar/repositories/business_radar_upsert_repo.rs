@@ -14,6 +14,8 @@ pub struct ResolvedUpsertSpatial {
     pub h3_res9: i64,
     pub timezone: String,
     pub sells_roast_beans: bool,
+    pub serves_cafe: bool,
+    pub radar_kind: String,
     pub has_v60: bool,
     pub rating: Option<f32>,
     pub reviews_count: Option<i32>,
@@ -36,6 +38,7 @@ const CLAIM_UPDATE_SQL: &str = r#"UPDATE coffee_radar_places SET
        featured_menus_json = $32, highlights_tags_json = $33, custom_tagline = $34,
        app_visitor_promo_text = $35, google_review_place_id = COALESCE($36, google_review_place_id),
        description_about = $37, rating = COALESCE($38, rating), reviews_count = COALESCE($39, reviews_count),
+       serves_cafe = $40, radar_kind = $41::radar_place_kind,
        updated_at = NOW()
    WHERE id = $1 RETURNING id"#;
 
@@ -49,13 +52,13 @@ const UPSERT_NEW_SQL: &str = r#"INSERT INTO coffee_radar_places (
        enable_beans_radar_priority, priority_badge_label, logo_url, logo_cloudinary_public_id,
        logo_blurhash, gallery_photos_json, featured_menus_json, highlights_tags_json,
        custom_tagline, app_visitor_promo_text, google_review_place_id, description_about,
-       rating, reviews_count
+       rating, reviews_count, serves_cafe, radar_kind
    ) VALUES (
-       $1, $2, 'COFFEELABS_BIZ_RADAR', $40, $3, $4::coffee_place_category,
+       $1, $2, 'COFFEELABS_BIZ_RADAR', $42, $3, $4::coffee_place_category,
        $5, $6, ST_SetSRID(ST_MakePoint($6, $5), 4326)::geography, $7, $8, $9, $10,
        $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, TRUE, TRUE,
        $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37,
-       COALESCE($38, 4.9), COALESCE($39, 1)
+       COALESCE($38, 4.9), COALESCE($39, 1), $40, $41::radar_place_kind
    )
    ON CONFLICT (owner_business_user_id) DO UPDATE SET
        name = EXCLUDED.name, category = EXCLUDED.category, latitude = EXCLUDED.latitude,
@@ -73,6 +76,8 @@ const UPSERT_NEW_SQL: &str = r#"INSERT INTO coffee_radar_places (
        enable_cafe_radar_priority = EXCLUDED.enable_cafe_radar_priority,
        enable_beans_radar_priority = EXCLUDED.enable_beans_radar_priority,
        priority_badge_label = EXCLUDED.priority_badge_label,
+       serves_cafe = EXCLUDED.serves_cafe,
+       radar_kind = EXCLUDED.radar_kind,
        logo_url = COALESCE(EXCLUDED.logo_url, coffee_radar_places.logo_url),
        logo_cloudinary_public_id = COALESCE(EXCLUDED.logo_cloudinary_public_id, coffee_radar_places.logo_cloudinary_public_id),
        logo_blurhash = COALESCE(EXCLUDED.logo_blurhash, coffee_radar_places.logo_blurhash),
@@ -134,7 +139,8 @@ pub async fn upsert_or_claim_place(
         .bind(req.logo_url.as_deref()).bind(req.logo_cloudinary_public_id.as_deref()).bind(req.logo_blurhash.as_deref())
         .bind(gallery_json).bind(menus_json).bind(tags_json).bind(req.custom_tagline.as_deref())
         .bind(req.app_visitor_promo_text.as_deref()).bind(sp.google_place_id.as_deref()).bind(req.description_about.trim())
-        .bind(sp.rating).bind(sp.reviews_count);
+        .bind(sp.rating).bind(sp.reviews_count)
+        .bind(sp.serves_cafe).bind(&sp.radar_kind);
     if req.claim_existing_place_id.is_none() {
         q = q.bind(&sp.slug);
     }

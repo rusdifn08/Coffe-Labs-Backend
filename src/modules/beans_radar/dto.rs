@@ -2,6 +2,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
+/// Serde default untuk flag `serves_cafe` yang historis default-nya TRUE.
+fn default_true() -> bool {
+    true
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub struct NearbyQueryParams {
     pub lat: Option<f64>,
@@ -101,6 +106,19 @@ pub struct RadarPlaceCardDto {
     pub is_business_priority: bool,
     pub priority_badge_label: Option<String>,
     pub priority_boost_radius_km: Option<f32>,
+    /// Dual-scope radar kind: 'CAFE' | 'BEAN_SELLER' | 'ROASTERY_AND_CAFE'.
+    /// Client memakai ini untuk mirroring bitmask filter tanpa menebak dari kategori.
+    #[serde(default)]
+    pub radar_kind: String,
+    /// Apakah listing melayani pengunjung cafe (mirror kolom `serves_cafe`).
+    #[serde(default = "default_true")]
+    pub serves_cafe: bool,
+    /// Scope prioritas: listing ini tampil sebagai prioritas di Cafe Radar.
+    #[serde(default)]
+    pub enable_cafe_radar_priority: bool,
+    /// Scope prioritas: listing ini tampil sebagai prioritas di Beans Radar.
+    #[serde(default)]
+    pub enable_beans_radar_priority: bool,
     pub logo_url: Option<String>,
     pub custom_tagline: Option<String>,
     pub app_visitor_promo_text: Option<String>,

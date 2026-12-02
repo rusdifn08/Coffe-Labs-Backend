@@ -84,6 +84,15 @@ pub fn partition_and_rank_with_business_priority(
     for (mut card, meta) in items {
         if is_priority_eligible(meta, card.distance_meters, query_radius_km, scope, now_epoch) {
             card.is_business_priority = true;
+            if card
+                .priority_badge_label
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .is_empty()
+            {
+                card.priority_badge_label = Some("Rekomendasi".to_string());
+            }
             tier_0.push(card);
         } else {
             card.is_business_priority = false;

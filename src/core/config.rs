@@ -3,7 +3,7 @@ use std::{env, fmt, path::Path};
 use tracing::{error, warn};
 
 const DEFAULT_FCM_PROJECT_ID: &str = "coffe-labs";
-const DEFAULT_JWT_EXPIRATION_SECONDS: u64 = 86_400;
+const DEFAULT_JWT_EXPIRATION_SECONDS: u64 = 604_800;
 
 #[derive(Clone)]
 pub struct CloudinaryConfig {

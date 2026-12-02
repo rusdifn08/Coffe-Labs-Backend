@@ -48,6 +48,10 @@ pub struct CoffeeRadarPlaceRow {
     pub enable_cafe_radar_priority: bool,
     pub enable_beans_radar_priority: bool,
     pub priority_badge_label: String,
+    /// Dual-scope kind: 'CAFE' | 'BEAN_SELLER' | 'ROASTERY_AND_CAFE'.
+    pub radar_kind: String,
+    /// Mirror kolom `serves_cafe` agar client bisa menyaring scope dengan benar.
+    pub serves_cafe: bool,
     pub logo_url: Option<String>,
     pub logo_cloudinary_public_id: Option<String>,
     pub logo_blurhash: Option<String>,

@@ -73,7 +73,7 @@ impl JwtManager {
         validation.leeway = 30;
 
         let effective_ttl = if expiration_secs == 0 {
-            86_400
+            604_800
         } else {
             expiration_secs
         };

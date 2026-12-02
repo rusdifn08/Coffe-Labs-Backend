@@ -9,8 +9,9 @@ use crate::{
 const SUB_VALID_EPOCH_EXPR: &str = r#"
     CASE
         WHEN p.owner_business_user_id IS NULL THEN 0::bigint
-        WHEN (LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin')
-              OR LOWER(COALESCE(u.tier, '')) IN ('business', 'enterprise', 'admin')
+        WHEN LOWER(COALESCE(u.role, '')) IN ('admin', 'superadmin')
+        THEN 4102444800::bigint
+        WHEN (LOWER(COALESCE(u.tier, '')) IN ('business', 'enterprise', 'admin')
               OR LOWER(COALESCE(u.username, '')) = 'bisnis123')
         THEN COALESCE(EXTRACT(EPOCH FROM u.subscription_expires_at)::bigint, 4102444800::bigint)
         ELSE 0::bigint
@@ -27,6 +28,7 @@ const PLACE_SELECT_COLS: &str = r#"
     p.website_url, p.google_maps_url, p.thumbnail_url, p.is_verified_partner,
     p.is_business_priority, p.priority_boost_radius_km,
     p.enable_cafe_radar_priority, p.enable_beans_radar_priority, p.priority_badge_label,
+    p.radar_kind::text AS radar_kind, p.serves_cafe,
     p.logo_url, p.logo_cloudinary_public_id, p.logo_blurhash,
     p.gallery_photos_json, p.featured_menus_json, p.highlights_tags_json,
     p.custom_tagline, p.app_visitor_promo_text, p.google_review_place_id, p.description_about,

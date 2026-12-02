@@ -87,7 +87,7 @@ pub fn filter_post_hydrated(
             matches_strict_filter(flags, scope, strict_cat)
         })
         .filter(|r| r.rating >= min_r)
-        .filter(|r| !only_beans || r.sells_roast_beans)
+        .filter(|r| !only_beans || r.sells_roast_beans || (r.is_business_priority && r.enable_beans_radar_priority))
         .filter(|r| {
             needle.is_empty()
                 || r.name.to_lowercase().contains(&needle)

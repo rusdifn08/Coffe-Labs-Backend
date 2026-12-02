@@ -131,6 +131,17 @@ pub async fn upsert_my_listing(
 
     let sells_beans = req.enable_beans_radar_priority
         || matches!(req.category.trim().to_ascii_uppercase().as_str(), "ROASTERY" | "BEAN_SELLER");
+    let serves_cafe = req.enable_cafe_radar_priority
+        || matches!(
+            req.category.trim().to_ascii_uppercase().as_str(),
+            "SPECIALTY_CAFE" | "COFFEE_SHOP" | "CAFE_RESTO"
+        );
+    let radar_kind = match (serves_cafe, sells_beans) {
+        (true, true) => "ROASTERY_AND_CAFE",
+        (false, true) => "BEAN_SELLER",
+        _ => "CAFE",
+    }
+    .to_string();
     let has_v60 = req
         .highlights_tags
         .iter()
@@ -142,6 +153,8 @@ pub async fn upsert_my_listing(
         h3_res9,
         timezone,
         sells_roast_beans: sells_beans,
+        serves_cafe,
+        radar_kind,
         has_v60,
         rating: g_rating,
         reviews_count: g_reviews,

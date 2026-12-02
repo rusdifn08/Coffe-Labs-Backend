@@ -24,7 +24,10 @@ fn mk_card(id: Uuid, dist_km: f64) -> RadarPlaceCardDto {
         sells_roast_beans: false, has_manual_brew_v60: true, featured_bean_summary: None,
         google_maps_url: None, thumbnail_url: None, is_verified_partner: true,
         is_business_priority: false, priority_badge_label: Some("Rekomendasi".into()),
-        priority_boost_radius_km: Some(7.0), logo_url: None, custom_tagline: None,
+        priority_boost_radius_km: Some(7.0),
+        radar_kind: "CAFE".into(), serves_cafe: true,
+        enable_cafe_radar_priority: true, enable_beans_radar_priority: false,
+        logo_url: None, custom_tagline: None,
         app_visitor_promo_text: None, highlights_tags: vec![], featured_menus: vec![],
     }
 }

@@ -39,22 +39,29 @@ pub async fn trigger_rtree_hot_reload(state: &AppState, place_id: Option<Uuid>) 
     } else {
         state.caches.radar_place_l1.invalidate_all();
     }
-    let _ = state.caches.beans_radar_rtree.reload_from_db(&state.pool).await;
 
-    if let Some(rp) = state.redis.active_pool() {
-        if let Some(pid) = place_id {
-            let key = format!("radar:place:{pid}");
+    // Reload R*-Tree & broadcast Pub/Sub in background so Save returns in <200ms.
+    // Fresh priority listings are already served immediately via `query_active_priority_nearby`.
+    let rtree = std::sync::Arc::clone(&state.caches.beans_radar_rtree);
+    let pool = state.pool.clone();
+    let redis_pool = state.redis.active_pool();
+    tokio::spawn(async move {
+        let _ = rtree.reload_from_db(&pool).await;
+        if let Some(rp) = redis_pool {
+            if let Some(pid) = place_id {
+                let key = format!("radar:place:{pid}");
+                let _ = tokio::time::timeout(
+                    std::time::Duration::from_millis(80),
+                    rp.next().del::<i64, _>(&key),
+                )
+                .await;
+            }
+            let payload = place_id.map(|p| p.to_string()).unwrap_or_else(|| "ALL".to_string());
             let _ = tokio::time::timeout(
                 std::time::Duration::from_millis(80),
-                rp.next().del::<i64, _>(&key),
+                rp.next().publish::<i64, _, _>(RADAR_RTREE_RELOAD_CHANNEL, payload),
             )
             .await;
         }
-        let payload = place_id.map(|p| p.to_string()).unwrap_or_else(|| "ALL".to_string());
-        let _ = tokio::time::timeout(
-            std::time::Duration::from_millis(80),
-            rp.next().publish::<i64, _, _>(RADAR_RTREE_RELOAD_CHANNEL, payload),
-        )
-        .await;
-    }
+    });
 }
