@@ -27,6 +27,7 @@ pub mod seller_store_schema;
 pub mod social_graph_schema;
 pub mod transfer_learning_schema;
 pub mod user_cloud_state_schema;
+pub mod voice_recipe_schema;
 pub mod waiter_call_schema;
 
 use sqlx::PgPool;
@@ -73,5 +74,6 @@ pub async fn run_migrations(pool: &PgPool) -> AppResult<()> {
     exec_batch(pool, "auth_email_reset_schema", auth_email_reset_schema::statements()).await;
     exec_batch(pool, "app_version_gatekeeper_schema", app_version_gatekeeper_schema::statements()).await;
     exec_batch(pool, "cloud_assets_schema", cloud_assets_schema::statements()).await;
+    exec_batch(pool, "voice_recipe_schema", voice_recipe_schema::statements()).await;
     Ok(())
 }

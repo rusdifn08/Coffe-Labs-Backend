@@ -36,4 +36,5 @@ pub mod social_graph;
 pub mod telemetry;
 pub mod users;
 pub mod vision_dataset;
+pub mod voice_recipe;
 pub mod waiter_call;

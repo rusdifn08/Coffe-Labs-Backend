@@ -18,7 +18,7 @@ use crate::{
         gamification, live_brew, marketplace, media, monitoring, notifications, platform,
         creator_recipes, pro_studio, qris_billing, radar, rbac,
         recipes, recommendation, review_studio, roasteries, routing, seller_store, social, social_feed, social_graph, telemetry, users,
-        vision_dataset, waiter_call,
+        vision_dataset, voice_recipe, waiter_call,
     },
 };
 
@@ -72,6 +72,7 @@ pub fn build_app(state: AppState) -> Router {
         .merge(routing::routes::router())
         .merge(review_studio::routes::router())
         .merge(waiter_call::routes::router())
+        .merge(voice_recipe::routes::router())
         .merge(pro_studio::routes::router())
         .merge(creator_recipes::routes::router())
         .merge(cloud_assets::routes::router())

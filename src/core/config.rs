@@ -76,6 +76,12 @@ pub struct AppConfig {
     pub cloudinary_url: Option<String>,
     pub geoapify_api_key: Option<String>,
     pub valhalla_url: Option<String>,
+    pub groq_api_key: Option<SecretString>,
+    pub gemini_api_key: Option<SecretString>,
+    pub gemini_voice_model: String,
+    pub groq_voice_llm_model: String,
+    pub cf_account_id: Option<String>,
+    pub cf_api_token: Option<SecretString>,
     pub jwt_secret: SecretString,
     pub jwt_expiration_seconds: u64,
     pub port: u16,
@@ -95,6 +101,12 @@ impl fmt::Debug for AppConfig {
             .field("cloudinary_url", &self.cloudinary_url.as_ref().map(|_| "[REDACTED]"))
             .field("geoapify_api_key", &self.geoapify_api_key.as_ref().map(|_| "[REDACTED]"))
             .field("valhalla_url", &self.valhalla_url)
+            .field("groq_api_key", &self.groq_api_key.as_ref().map(|_| "[REDACTED]"))
+            .field("gemini_api_key", &self.gemini_api_key.as_ref().map(|_| "[REDACTED]"))
+            .field("gemini_voice_model", &self.gemini_voice_model)
+            .field("groq_voice_llm_model", &self.groq_voice_llm_model)
+            .field("cf_account_id", &self.cf_account_id.as_ref().map(|_| "[REDACTED]"))
+            .field("cf_api_token", &self.cf_api_token.as_ref().map(|_| "[REDACTED]"))
             .field("jwt_secret", &"[REDACTED]")
             .field("jwt_expiration_seconds", &self.jwt_expiration_seconds)
             .field("port", &self.port)
@@ -150,6 +162,14 @@ impl AppConfig {
         let cloudinary_url = read_optional_env("CLOUDINARY_URL");
         let geoapify_api_key = read_optional_env("GEOAPIFY_API_KEY");
         let valhalla_url = read_optional_env("VALHALLA_URL");
+        let groq_api_key = read_optional_env("GROQ_API_KEY").map(SecretString::from);
+        let gemini_api_key = read_optional_env("GEMINI_API_KEY").map(SecretString::from);
+        let gemini_voice_model = read_optional_env("GEMINI_VOICE_MODEL")
+            .unwrap_or_else(|| "gemini-2.5-flash-lite".to_string());
+        let groq_voice_llm_model = read_optional_env("GROQ_VOICE_LLM_MODEL")
+            .unwrap_or_else(|| "openai/gpt-oss-20b".to_string());
+        let cf_account_id = read_optional_env("CF_ACCOUNT_ID");
+        let cf_api_token = read_optional_env("CF_API_TOKEN").map(SecretString::from);
         let jwt_secret = parse_jwt_secret(read_optional_env("JWT_SECRET")).unwrap_or_else(|msg| {
             error!("{msg}");
             eprintln!("{msg}");
@@ -170,6 +190,12 @@ impl AppConfig {
             cloudinary_url,
             geoapify_api_key,
             valhalla_url,
+            groq_api_key,
+            gemini_api_key,
+            gemini_voice_model,
+            groq_voice_llm_model,
+            cf_account_id,
+            cf_api_token,
             jwt_secret,
             jwt_expiration_seconds,
             port,
