@@ -73,10 +73,9 @@ pub async fn list_seats_for_store(
                  SELECT 1 FROM live_brew_real_sessions r
                  WHERE r.id = s.active_live_session_id
                    AND (
-                     r.phase IN ('ARCHIVED', 'SEAT_IDLE_BRANDED')
-                     OR (r.phase = 'SERVING_READY_PASSPORT' AND r.updated_at < NOW() - INTERVAL '30 minutes')
-                     OR (r.phase <> 'BREWING_ACTIVE' AND r.updated_at < NOW() - INTERVAL '3 hours')
-                     OR r.updated_at < NOW() - INTERVAL '6 hours'
+                     r.phase IN ('ARCHIVED', 'SEAT_IDLE_BRANDED', 'SERVING_READY_PASSPORT')
+                     OR (r.timer_status::text <> 'RUNNING' AND r.updated_at < NOW() - INTERVAL '10 minutes')
+                     OR r.updated_at < NOW() - INTERVAL '45 minutes'
                    )
                )
              )"#,

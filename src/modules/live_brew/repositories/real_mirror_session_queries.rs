@@ -5,6 +5,7 @@ use crate::modules::live_brew::{
     error::LiveBrewError,
     mirror_dto::LiveSessionMirrorSnapshot,
     mirror_models::LiveBrewRealSessionRow,
+    mirror_protocol::LiveBrewMirrorPhase,
 };
 
 pub const REAL_SESSION_COLS: &str = r#"
@@ -75,6 +76,23 @@ pub async fn persist_snapshot_state(
     .bind(&snap.pos_order_status)
     .execute(pool)
     .await?;
+
+    if matches!(
+        snap.phase,
+        LiveBrewMirrorPhase::ServingReadyPassport
+            | LiveBrewMirrorPhase::Archived
+            | LiveBrewMirrorPhase::SeatIdleBranded
+    ) {
+        let _ = sqlx::query(
+            r#"UPDATE business_cafe_seats
+               SET active_live_session_id = NULL, updated_at = NOW()
+               WHERE active_live_session_id = $1"#,
+        )
+        .bind(snap.session_id)
+        .execute(pool)
+        .await;
+    }
+
     Ok(())
 }
 
