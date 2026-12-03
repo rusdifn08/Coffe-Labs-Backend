@@ -1,9 +1,10 @@
 use std::time::Duration;
 
+use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use chrono::Utc;
 use jsonwebtoken::{encode, Algorithm, EncodingKey, Header};
 use serde::{Deserialize, Serialize};
-use tracing::warn;
+use tracing::{error, warn};
 
 use crate::core::{cache::AppCaches, error::AppError};
 
@@ -84,17 +85,73 @@ impl FcmOAuthManager {
         Self::from_config(path.as_deref(), &project_id)
     }
 
+    fn parse_service_account_raw(raw: &str, source_name: &str) -> Option<ServiceAccountCreds> {
+        let mut s = raw.trim();
+        if (s.starts_with('\'') && s.ends_with('\'')) || (s.starts_with('"') && s.ends_with('"')) {
+            if s.len() >= 2 && !s.starts_with("{\"") {
+                s = s[1..s.len() - 1].trim();
+            }
+        }
+        if s.is_empty() {
+            return None;
+        }
+
+        let decoded_str: String = if !s.starts_with('{') {
+            match BASE64_STANDARD.decode(s.as_bytes()) {
+                Ok(bytes) => match String::from_utf8(bytes) {
+                    Ok(txt) => txt,
+                    Err(e) => {
+                        error!(source = source_name, error = %e, "FIREBASE_SERVICE_ACCOUNT base64 bukan UTF-8 valid.");
+                        return None;
+                    }
+                },
+                Err(e) => {
+                    error!(source = source_name, error = %e, "FIREBASE_SERVICE_ACCOUNT tidak diawali '{{' maupun base64 valid.");
+                    return None;
+                }
+            }
+        } else {
+            s.to_string()
+        };
+
+        let parsed = match serde_json::from_str::<ServiceAccountCreds>(&decoded_str) {
+            Ok(p) => Some(p),
+            Err(_) => {
+                // Fallback jika copy-paste Railway menyisipkan literal newline di dalam string JSON
+                let normalized_newlines = decoded_str.replace("\r\n", "\\n").replace('\n', "\\n");
+                match serde_json::from_str::<ServiceAccountCreds>(&normalized_newlines) {
+                    Ok(p) => Some(p),
+                    Err(e) => {
+                        error!(source = source_name, error = %e, "Gagal parse JSON Service Account Firebase.");
+                        None
+                    }
+                }
+            }
+        };
+
+        parsed.map(|mut creds| {
+            if creds.private_key.contains("\\n") {
+                creds.private_key = creds.private_key.replace("\\n", "\n");
+            }
+            creds.project_id = creds.project_id.trim().to_string();
+            creds.client_email = creds.client_email.trim().to_string();
+            creds
+        })
+    }
+
     fn load_credentials(creds_path: Option<&str>) -> Option<ServiceAccountCreds> {
-        if let Ok(raw_json) = std::env::var("FIREBASE_SERVICE_ACCOUNT_JSON") {
-            if !raw_json.trim().is_empty() {
-                if let Ok(parsed) = serde_json::from_str::<ServiceAccountCreds>(&raw_json) {
-                    return Some(parsed);
+        for var_name in ["FIREBASE_SERVICE_ACCOUNT_JSON", "FIREBASE_SERVICE_ACCOUNT_BASE64"] {
+            if let Ok(raw_json) = std::env::var(var_name) {
+                if !raw_json.trim().is_empty() {
+                    if let Some(parsed) = Self::parse_service_account_raw(&raw_json, var_name) {
+                        return Some(parsed);
+                    }
                 }
             }
         }
         if let Some(path) = creds_path.map(str::trim).filter(|s| !s.is_empty()) {
             if let Ok(content) = std::fs::read_to_string(path) {
-                if let Ok(parsed) = serde_json::from_str::<ServiceAccountCreds>(&content) {
+                if let Some(parsed) = Self::parse_service_account_raw(&content, path) {
                     return Some(parsed);
                 }
             }
@@ -185,5 +242,24 @@ impl FcmOAuthManager {
             .await
             .map_err(|e| AppError::Internal(format!("Parse respons OAuth2 FCM gagal: {e}")))?;
         Ok(parsed.access_token)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_service_account_handles_escaped_newlines_quotes_and_base64() {
+        let raw_escaped = r#"{"project_id":"coffe-labs","client_email":"firebase@coffe-labs.iam.gserviceaccount.com","private_key":"-----BEGIN PRIVATE KEY-----\\nABC\\n-----END PRIVATE KEY-----\\n"}"#;
+        let parsed = FcmOAuthManager::parse_service_account_raw(raw_escaped, "test_raw").expect("raw json");
+        assert_eq!(parsed.project_id, "coffe-labs");
+        assert!(parsed.private_key.contains('\n'));
+        assert!(!parsed.private_key.contains("\\n"));
+
+        let b64 = BASE64_STANDARD.encode(raw_escaped.as_bytes());
+        let quoted_b64 = format!("'{b64}'");
+        let from_b64 = FcmOAuthManager::parse_service_account_raw(&quoted_b64, "test_b64").expect("b64 json");
+        assert_eq!(from_b64.client_email, "firebase@coffe-labs.iam.gserviceaccount.com");
     }
 }

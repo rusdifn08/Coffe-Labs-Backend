@@ -110,6 +110,7 @@ pub async fn get_push_device_status(
         "Status perangkat push notification dimuat.",
         json!({
             "fcm_server_configured": state.fcm_oauth.is_configured(),
+            "fcm_project_id": state.fcm_oauth.resolved_project_id(),
             "active_device_tokens": tokens.len(),
             "platforms": platforms,
             "ws_connected": state.chat_hub.is_local_online(claims.sub),
