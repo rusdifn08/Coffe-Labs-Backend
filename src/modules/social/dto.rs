@@ -23,6 +23,7 @@ pub struct SocialPostResponse {
     pub is_reposted_by_me: bool,
     pub is_saved_by_me: bool,
     pub is_edited: bool,
+    pub business_meta: Option<serde_json::Value>,
     pub next_cursor: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -38,6 +39,7 @@ pub struct CreateSocialPostRequest {
     pub recipe_id: Option<i32>,
     pub recipe_snapshot: Option<serde_json::Value>,
     pub tags: Option<Vec<String>>,
+    pub business_meta: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize, Validate, ToSchema)]
@@ -48,6 +50,7 @@ pub struct UpdateSocialPostRequest {
     pub recipe_id: Option<i32>,
     pub recipe_snapshot: Option<serde_json::Value>,
     pub tags: Option<Vec<String>>,
+    pub business_meta: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Deserialize, Default, Clone, ToSchema)]

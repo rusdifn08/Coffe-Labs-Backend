@@ -14,7 +14,10 @@ pub async fn resolve_target_user_id(
     target: &str,
     viewer_id: Option<Uuid>,
 ) -> Result<Uuid, SocialFeedError> {
-    let clean = target.trim().trim_start_matches('@').trim();
+    let clean = target
+        .trim()
+        .trim_start_matches('@')
+        .trim();
     if clean.is_empty() {
         return Err(SocialFeedError::ProfileNotFound);
     }
@@ -23,6 +26,35 @@ pub async fn resolve_target_user_id(
     }
     if let Ok(uid) = Uuid::parse_str(clean) {
         return Ok(uid);
+    }
+
+    let lowered = clean.to_lowercase();
+    let stripped_prefix = lowered
+        .strip_prefix("id:")
+        .or_else(|| lowered.strip_prefix("barista:"))
+        .or_else(|| lowered.strip_prefix("cfl-"))
+        .or_else(|| lowered.strip_prefix("id-"))
+        .unwrap_or(&lowered)
+        .trim();
+    let compact_hex: String = stripped_prefix
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+
+    if compact_hex.len() >= 6
+        && compact_hex.len() <= 32
+        && compact_hex.chars().all(|c| c.is_ascii_hexdigit())
+    {
+        let id_prefix = format!("{compact_hex}%");
+        if let Some(uid) = sqlx::query_scalar::<_, Uuid>(
+            "SELECT id FROM users WHERE LOWER(REPLACE(id::text, '-', '')) LIKE $1 ORDER BY updated_at DESC LIMIT 1",
+        )
+        .bind(&id_prefix)
+        .fetch_optional(pool)
+        .await?
+        {
+            return Ok(uid);
+        }
     }
 
     if let Some(uid) = sqlx::query_scalar::<_, Uuid>(
@@ -37,6 +69,16 @@ pub async fn resolve_target_user_id(
 
     if let Some(uid) = sqlx::query_scalar::<_, Uuid>(
         "SELECT user_id FROM user_profile_projections WHERE LOWER(username) = LOWER($1) LIMIT 1",
+    )
+    .bind(clean)
+    .fetch_optional(pool)
+    .await?
+    {
+        return Ok(uid);
+    }
+
+    if let Some(uid) = sqlx::query_scalar::<_, Uuid>(
+        "SELECT user_id FROM user_profile_projections WHERE LOWER(display_name) = LOWER($1) LIMIT 1",
     )
     .bind(clean)
     .fetch_optional(pool)

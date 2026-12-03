@@ -102,10 +102,18 @@ pub async fn discover_non_secret_clubs(
     limit: i64,
     offset: i64,
 ) -> Result<Vec<CommunityDiscoverRow>, CommunitiesError> {
-    let pattern = search
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s));
+    let clean = search
+        .map(|s| s.trim().trim_start_matches('#').trim_start_matches('@').to_lowercase())
+        .filter(|s| !s.is_empty());
+    let pattern = clean.as_ref().map(|s| format!("%{s}%"));
+    let prefix = clean.as_ref().map(|s| format!("{s}%"));
+    let compact: Option<String> = clean.as_ref().map(|s| {
+        let alnum: String = s
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .collect();
+        format!("%{alnum}%")
+    });
 
     let rows = sqlx::query_as::<_, CommunityDiscoverRow>(
         r#"SELECT c.id, c.handle_slug, c.name, c.description, c.avatar_url, c.banner_url,
@@ -117,12 +125,31 @@ pub async fn discover_non_secret_clubs(
            LEFT JOIN community_members cm
              ON cm.community_id = c.id AND cm.user_id = $1
            WHERE c.privacy_level <> 'SECRET_VAULT'
-             AND ($2::text IS NULL OR c.name ILIKE $2 OR c.handle_slug ILIKE $2 OR c.description ILIKE $2)
-           ORDER BY c.members_count DESC, c.total_club_xp DESC, c.created_at DESC
-           LIMIT $3 OFFSET $4"#,
+             AND (
+                 $2::text IS NULL
+                 OR c.name ILIKE $2
+                 OR c.handle_slug ILIKE $2
+                 OR c.description ILIKE $2
+                 OR COALESCE(c.focus_tags::text, '') ILIKE $2
+                 OR c.id::text ILIKE $2
+                 OR LOWER(REPLACE(c.id::text, '-', '')) LIKE COALESCE($3, '%%')
+                 OR REGEXP_REPLACE(LOWER(c.name || ' ' || c.handle_slug), '[\s_.-]+', '', 'g') LIKE COALESCE($3, '%%')
+             )
+           ORDER BY
+             CASE
+               WHEN $4::text IS NULL THEN 0
+               WHEN LOWER(c.name) LIKE $4 OR LOWER(c.handle_slug) LIKE $4 THEN 0
+               ELSE 1
+             END ASC,
+             c.members_count DESC,
+             c.total_club_xp DESC,
+             c.created_at DESC
+           LIMIT $5 OFFSET $6"#,
     )
     .bind(viewer_id)
     .bind(pattern)
+    .bind(compact)
+    .bind(prefix)
     .bind(limit)
     .bind(offset)
     .fetch_all(pg)

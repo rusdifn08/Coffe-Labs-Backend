@@ -22,6 +22,8 @@ pub struct SocialPost {
     #[sqlx(default)]
     pub is_edited: bool,
     pub tags: Option<serde_json::Value>,
+    #[sqlx(default)]
+    pub business_meta: Option<serde_json::Value>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

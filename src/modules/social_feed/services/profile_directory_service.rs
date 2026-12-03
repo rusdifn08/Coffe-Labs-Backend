@@ -18,8 +18,8 @@ use crate::{
 
 pub use super::directory_connections_service::{list_connections, map_directory_entry};
 
-const REDIS_DIR_PREFIX: &str = "social:dir:v1:";
-const REDIS_DIR_TTL_SECS: i64 = 30;
+const REDIS_DIR_PREFIX: &str = "social:dir:v2:";
+const REDIS_DIR_TTL_SECS: i64 = 15;
 
 async fn load_base_directory_page(
     pg: &PgPool,

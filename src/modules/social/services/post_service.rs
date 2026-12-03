@@ -73,6 +73,7 @@ pub async fn create_post(
         req.recipe_id,
         req.recipe_snapshot,
         tags_json,
+        req.business_meta,
     )
     .await?;
 
@@ -137,6 +138,7 @@ pub async fn update_post(
         recipe_id,
         recipe_snapshot,
         tags_json,
+        req.business_meta,
     )
     .await?
     .ok_or(SocialError::PostNotFound)?;

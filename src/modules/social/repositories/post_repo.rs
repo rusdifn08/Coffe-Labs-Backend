@@ -16,12 +16,13 @@ pub async fn insert_post(
     recipe_id: Option<i32>,
     recipe_snapshot: Option<serde_json::Value>,
     tags_json: serde_json::Value,
+    business_meta: Option<serde_json::Value>,
 ) -> AppResult<SocialPost> {
     let post = sqlx::query_as::<_, SocialPost>(
         r#"INSERT INTO social_posts (
             user_id, author_name, author_avatar, author_role, content,
-            recipe_id, recipe_snapshot, tags
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+            recipe_id, recipe_snapshot, tags, business_meta
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING *"#,
     )
     .bind(user_id)
@@ -32,6 +33,7 @@ pub async fn insert_post(
     .bind(recipe_id)
     .bind(recipe_snapshot)
     .bind(tags_json)
+    .bind(business_meta)
     .fetch_one(pool)
     .await?;
     Ok(post)
@@ -52,6 +54,7 @@ pub async fn update_post(
     recipe_id: Option<i32>,
     recipe_snapshot: Option<serde_json::Value>,
     tags_json: serde_json::Value,
+    business_meta: Option<serde_json::Value>,
 ) -> AppResult<Option<SocialPost>> {
     let post = sqlx::query_as::<_, SocialPost>(
         r#"UPDATE social_posts
@@ -59,6 +62,7 @@ pub async fn update_post(
                recipe_id = $3,
                recipe_snapshot = $4,
                tags = $5,
+               business_meta = COALESCE($6, business_meta),
                is_edited = TRUE,
                updated_at = NOW()
            WHERE id = $1
@@ -69,6 +73,7 @@ pub async fn update_post(
     .bind(recipe_id)
     .bind(recipe_snapshot)
     .bind(tags_json)
+    .bind(business_meta)
     .fetch_optional(pool)
     .await?;
     Ok(post)

@@ -46,6 +46,7 @@ pub fn map_post_to_response(
         is_reposted_by_me: is_reposted,
         is_saved_by_me: is_saved,
         is_edited: p.is_edited,
+        business_meta: p.business_meta,
         next_cursor,
         created_at: p.created_at,
         updated_at: p.updated_at,

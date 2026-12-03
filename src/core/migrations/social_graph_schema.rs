@@ -53,7 +53,8 @@ pub fn statements() -> &'static [&'static str] {
         // Social Coffee v2 Upgrades: Edit, Delete, Repost, Save/Bookmark, and Moderation Reports
         r#"ALTER TABLE social_posts
             ADD COLUMN IF NOT EXISTS reposts_count INT NOT NULL DEFAULT 0,
-            ADD COLUMN IF NOT EXISTS is_edited BOOLEAN NOT NULL DEFAULT FALSE"#,
+            ADD COLUMN IF NOT EXISTS is_edited BOOLEAN NOT NULL DEFAULT FALSE,
+            ADD COLUMN IF NOT EXISTS business_meta JSONB"#,
         r#"CREATE TABLE IF NOT EXISTS social_post_reposts (
             post_id UUID NOT NULL,
             username VARCHAR(100) NOT NULL,

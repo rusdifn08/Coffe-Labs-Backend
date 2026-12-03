@@ -69,18 +69,49 @@ pub async fn search_peers(
     query: Option<&str>,
     limit: i64,
 ) -> Result<Vec<ChatPeerRow>, ChatError> {
-    let pattern = format!("%{}%", query.unwrap_or("").trim());
+    let clean = crate::modules::social_feed::repositories::directory_repo::normalize_search_query(query);
+    let compact = crate::modules::social_feed::repositories::directory_repo::compact_token(&clean);
+    let pattern = format!("%{clean}%");
+    let compact_pattern = if compact.is_empty() {
+        pattern.clone()
+    } else {
+        format!("%{compact}%")
+    };
+    let id_hex_pattern = crate::modules::social_feed::repositories::directory_repo::extract_barista_id_hex(&clean)
+        .map(|h| format!("%{h}%"))
+        .unwrap_or_else(|| compact_pattern.clone());
+    let prefix_pattern = format!("{clean}%");
+
     let rows = sqlx::query_as::<_, ChatPeerRow>(
         r#"SELECT id, username, full_name, avatar_url, role
            FROM users
            WHERE id <> $1
-             AND LOWER(COALESCE(status, 'approved')) IN ('approved', 'active')
-             AND ($2 = '%%' OR username ILIKE $2 OR full_name ILIKE $2)
-           ORDER BY updated_at DESC
-           LIMIT $3"#,
+             AND LOWER(COALESCE(status, 'approved')) NOT IN ('declined', 'banned', 'suspended', 'deleted', 'rejected')
+             AND (
+                 $2 = '%%'
+                 OR username ILIKE $2
+                 OR full_name ILIKE $2
+                 OR id::text ILIKE $2
+                 OR LOWER(REPLACE(id::text, '-', '')) LIKE $4
+                 OR REGEXP_REPLACE(LOWER(COALESCE(username, '') || ' ' || COALESCE(full_name, '')), '[\s_.-]+', '', 'g') LIKE $3
+             )
+           ORDER BY
+             CASE
+               WHEN $5 = '' THEN 0
+               WHEN LOWER(username) = $5 OR LOWER(full_name) = $5 THEN 0
+               WHEN LOWER(username) LIKE $6 OR LOWER(full_name) LIKE $6 THEN 1
+               WHEN LOWER(REPLACE(id::text, '-', '')) LIKE $4 THEN 2
+               ELSE 3
+             END ASC,
+             updated_at DESC
+           LIMIT $7"#,
     )
     .bind(exclude_user_id)
     .bind(&pattern)
+    .bind(&compact_pattern)
+    .bind(&id_hex_pattern)
+    .bind(&clean)
+    .bind(&prefix_pattern)
     .bind(limit.clamp(1, 50))
     .fetch_all(pool)
     .await?;
