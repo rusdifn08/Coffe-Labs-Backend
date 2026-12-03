@@ -58,6 +58,33 @@ pub async fn list_seats_for_store(
     pool: &PgPool,
     store_id: Uuid,
 ) -> Result<Vec<CafeSeatRow>, LiveBrewError> {
+    // Auto-clear stale, archived, orphaned, or completed live sessions so seats never stick with a false live badge.
+    let _ = sqlx::query(
+        r#"UPDATE business_cafe_seats s
+           SET active_live_session_id = NULL, updated_at = NOW()
+           WHERE s.store_id = $1
+             AND s.active_live_session_id IS NOT NULL
+             AND (
+               NOT EXISTS (
+                 SELECT 1 FROM live_brew_real_sessions r
+                 WHERE r.id = s.active_live_session_id
+               )
+               OR EXISTS (
+                 SELECT 1 FROM live_brew_real_sessions r
+                 WHERE r.id = s.active_live_session_id
+                   AND (
+                     r.phase IN ('ARCHIVED', 'SEAT_IDLE_BRANDED')
+                     OR (r.phase = 'SERVING_READY_PASSPORT' AND r.updated_at < NOW() - INTERVAL '30 minutes')
+                     OR (r.phase <> 'BREWING_ACTIVE' AND r.updated_at < NOW() - INTERVAL '3 hours')
+                     OR r.updated_at < NOW() - INTERVAL '6 hours'
+                   )
+               )
+             )"#,
+    )
+    .bind(store_id)
+    .execute(pool)
+    .await;
+
     let q = format!(
         "SELECT {} FROM business_cafe_seats WHERE store_id = $1 AND is_active = TRUE ORDER BY zone_area ASC, seat_label ASC",
         SEAT_COLS
